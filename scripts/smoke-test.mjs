@@ -99,7 +99,9 @@ await run('captureFullPage', {
 await run('captureElement', {
 	operation: 'captureElement',
 	url: 'https://example.com',
-	selector: 'h1',
+	// 'body' always exists, is unique and visible; an element like 'h1'
+	// may be absent or match multiple nodes (Playwright strict mode).
+	selector: 'body',
 	options: {},
 	polling,
 }, (j) => [
