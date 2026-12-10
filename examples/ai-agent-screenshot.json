@@ -1,0 +1,82 @@
+{
+	"name": "Page-Ops — AI Agent Website Screenshot",
+	"nodes": [
+		{
+			"parameters": {},
+			"id": "chat-trigger",
+			"name": "When chat message received",
+			"type": "@n8n/n8n-nodes-langchain.chatTrigger",
+			"typeVersion": 1,
+			"position": [240, 300]
+		},
+		{
+			"parameters": {
+				"agent": "conversationalAgent",
+				"prompt": {
+					"text": "=You are a helpful assistant. When the user asks for a screenshot of a website, use the pageopsScreenshot tool with the URL they provide, then reply with the screenshot URL."
+				},
+				"options": {}
+			},
+			"id": "ai-agent",
+			"name": "AI Agent",
+			"type": "@n8n/n8n-nodes-langchain.agent",
+			"typeVersion": 1.7,
+			"position": [500, 300]
+		},
+		{
+			"parameters": {
+				"model": "gpt-4o-mini"
+			},
+			"id": "openai-model",
+			"name": "OpenAI Chat Model",
+			"type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+			"typeVersion": 1,
+			"position": [400, 520],
+			"credentials": {
+				"openAiApi": {
+					"id": "",
+					"name": "OpenAi account"
+				}
+			}
+		},
+		{
+			"parameters": {
+				"operation": "captureWebsite",
+				"url": "={{ $fromAI('url', 'The full URL of the website to capture, including https://') }}",
+				"options": {
+					"waitUntil": "networkidle"
+				},
+				"polling": {
+					"pollIntervalMs": 2000,
+					"maxWaitMs": 60000
+				}
+			},
+			"id": "pageops-tool",
+			"name": "pageopsScreenshot",
+			"type": "n8n-nodes-pageops.pageOps",
+			"typeVersion": 1,
+			"position": [640, 520],
+			"credentials": {
+				"pageOpsApi": {
+					"id": "",
+					"name": "Page-Ops account"
+				}
+			}
+		}
+	],
+	"connections": {
+		"When chat message received": {
+			"main": [[{ "node": "AI Agent", "type": "main", "index": 0 }]]
+		},
+		"OpenAI Chat Model": {
+			"ai_languageModel": [[{ "node": "AI Agent", "type": "ai_languageModel", "index": 0 }]]
+		},
+		"pageopsScreenshot": {
+			"ai_tool": [[{ "node": "AI Agent", "type": "ai_tool", "index": 0 }]]
+		}
+	},
+	"pinData": {},
+	"meta": {
+		"description": "Exposes Page-Ops as a tool to an AI agent. Requires: (1) Page-Ops API credential from https://app.page-ops.com, (2) an OpenAI (or other LLM) credential, and (3) n8n AI/LangChain nodes (built into recent n8n versions)."
+	}
+}

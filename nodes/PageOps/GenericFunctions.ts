@@ -1,0 +1,274 @@
+import {
+	IExecuteFunctions,
+	IHookFunctions,
+	IHttpRequestMethods,
+	IHttpRequestOptions,
+	IDataObject,
+	NodeOperationError,
+} from 'n8n-workflow';
+
+const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
+
+function sleep(ms: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Perform an authenticated request against the Page-Ops API.
+ * Retries transient failures (408, 429, 5xx) with exponential backoff.
+ */
+export async function pageOpsApiRequest(
+	this: IExecuteFunctions | IHookFunctions,
+	method: IHttpRequestMethods,
+	path: string,
+	body?: IDataObject,
+	retries = 3,
+): Promise<IDataObject> {
+	const credentials = (await this.getCredentials('pageOpsApi')) as {
+		baseUrl?: string;
+	};
+	const baseUrl = (credentials.baseUrl || 'https://app.page-ops.com').replace(/\/+$/, '');
+
+	const options: IHttpRequestOptions = {
+		method,
+		url: `${baseUrl}${path}`,
+		body,
+		json: true,
+		timeout: 30000,
+	};
+
+	let lastError: unknown;
+	for (let attempt = 0; attempt <= retries; attempt++) {
+		try {
+			const response = await this.helpers.httpRequestWithAuthentication.call(
+				this,
+				'pageOpsApi',
+				options,
+			);
+			return response as IDataObject;
+		} catch (error) {
+			lastError = error;
+			const statusCode = (error as { statusCode?: number; httpCode?: string }).statusCode
+				?? Number((error as { httpCode?: string }).httpCode);
+			const retryable = RETRYABLE_STATUS_CODES.has(statusCode)
+				|| (error as { code?: string }).code === 'ECONNRESET'
+				|| (error as { code?: string }).code === 'ETIMEDOUT';
+			if (!retryable || attempt === retries) {
+				throw toFriendlyError(this, error);
+			}
+			const retryAfter = getRetryAfterMs(error);
+			await sleep(retryAfter ?? 500 * Math.pow(2, attempt));
+		}
+	}
+	throw toFriendlyError(this, lastError);
+}
+
+function getRetryAfterMs(error: unknown): number | undefined {
+	const headers = (error as { response?: { headers?: Record<string, string> } }).response?.headers;
+	const value = headers?.['retry-after'] ?? headers?.['Retry-After'];
+	if (!value) return undefined;
+	const seconds = Number(value);
+	return Number.isFinite(seconds) ? Math.min(seconds * 1000, 30000) : undefined;
+}
+
+function toFriendlyError(
+	context: IExecuteFunctions | IHookFunctions,
+	error: unknown,
+): Error {
+	const err = error as {
+		statusCode?: number;
+		message?: string;
+		response?: { body?: unknown };
+		cause?: { body?: unknown };
+		description?: string;
+	};
+
+	const statusCode = err.statusCode;
+	const body = (err.response?.body ?? err.cause?.body) as
+		| { error?: string; message?: string }
+		| undefined;
+	const apiError = body?.error;
+	const apiMessage = body?.message;
+
+	let message: string;
+	switch (statusCode) {
+		case 400:
+			message = apiMessage
+				? `Bad request: ${apiMessage}`
+				: 'Bad request. Check that the URL and all parameters are valid.';
+			break;
+		case 401:
+			message =
+				'Authentication failed. Check that your Page-Ops API key is correct and has not been revoked.';
+			break;
+		case 402:
+			message =
+				'Page-Ops quota exceeded. Your workspace has used up its screenshot allowance for the current billing period.';
+			break;
+		case 404:
+			message = 'Not found. The screenshot job does not exist or belongs to a different workspace.';
+			break;
+		case 429:
+			message =
+				'Page-Ops rate limit reached. Slow down your workflow or reduce the number of parallel items.';
+			break;
+		case 503:
+			message = apiError === 'queue_full'
+				? 'Page-Ops queue is full. The system is busy — retry later.'
+				: 'Page-Ops service is temporarily unavailable. Retry later.';
+			break;
+		default:
+			message = apiMessage || err.message || `Page-Ops API request failed (HTTP ${statusCode ?? 'unknown'})`;
+	}
+
+	// Never leak the API key into error output.
+	const safe = message.replace(/Bearer\s+\S+/gi, 'Bearer [redacted]');
+	return new NodeOperationError(context.getNode(), safe, {
+		description: apiError ? `API error code: ${apiError}` : undefined,
+	});
+}
+
+export interface ScreenshotJobStatusResponse {
+	jobId: string;
+	status: 'pending' | 'processing' | 'completed' | 'failed' | 'expired' | string;
+	result?: { url?: string; truncated?: boolean; maxHeight?: number };
+	errorMessage?: string;
+}
+
+const TERMINAL_STATUSES = new Set(['completed', 'failed', 'expired']);
+
+/**
+ * Poll a screenshot job until it reaches a terminal status or the deadline hits.
+ */
+export async function waitForScreenshotJob(
+	context: IExecuteFunctions,
+	jobId: string,
+	pollIntervalMs: number,
+	maxWaitMs: number,
+): Promise<ScreenshotJobStatusResponse> {
+	const started = Date.now();
+	for (;;) {
+		const job = (await pageOpsApiRequest.call(
+			context,
+			'GET',
+			`/api/v1/screenshots/${jobId}`,
+		)) as unknown as ScreenshotJobStatusResponse;
+
+		if (TERMINAL_STATUSES.has(job.status)) {
+			return job;
+		}
+
+		if (Date.now() - started + pollIntervalMs > maxWaitMs) {
+			throw new NodeOperationError(
+				context.getNode(),
+				`Screenshot job ${jobId} did not finish within ${maxWaitMs} ms ` +
+					`(last status: "${job.status}"). The job is still running — you can poll it later with the "Get Job" operation.`,
+			);
+		}
+		await sleep(pollIntervalMs);
+	}
+}
+
+export function buildScreenshotBody(
+	url: string,
+	fullPage: boolean,
+	selector: string | undefined,
+	options: IDataObject,
+): IDataObject {
+	const body: IDataObject = { url };
+
+	if (fullPage) body.fullPage = true;
+	if (selector) body.selector = selector;
+
+	if (options.mode === 'sync') {
+		body.mode = 'sync';
+		body.timeoutMs = options.timeoutMs as number;
+	}
+
+	if (options.viewportWidth || options.viewportHeight) {
+		body.viewport = {
+			width: (options.viewportWidth as number) || 1280,
+			height: (options.viewportHeight as number) || 720,
+		};
+	}
+
+	const passthroughKeys = [
+		'format',
+		'autoScroll',
+		'waitUntil',
+		'delayMs',
+		'javascript',
+		'css',
+		'device',
+		'strictDevice',
+		'colorScheme',
+		'locale',
+		'timezoneId',
+		'deviceScaleFactor',
+		'isMobile',
+		'hasTouch',
+		'proxy',
+		'trace',
+		'har',
+		'returnDom',
+		'returnNetwork',
+		'priority',
+	] as const;
+
+	for (const key of passthroughKeys) {
+		const value = options[key];
+		if (value !== undefined && value !== '' && value !== null) {
+			body[key] = value;
+		}
+	}
+
+	const headerEntries = (options.headers as IDataObject | undefined)?.header as
+		| Array<{ name: string; value: string }>
+		| undefined;
+	if (headerEntries?.length) {
+		const headers: IDataObject = {};
+		for (const h of headerEntries) {
+			if (h.name) headers[h.name] = h.value;
+		}
+		if (Object.keys(headers).length) body.headers = headers;
+	}
+
+	const cookieEntries = (options.cookies as IDataObject | undefined)?.cookie as
+		| Array<IDataObject>
+		| undefined;
+	if (cookieEntries?.length) {
+		body.cookies = cookieEntries.filter((c) => c.name);
+	}
+
+	return body;
+}
+
+export function assertValidUrl(context: IExecuteFunctions, url: string): void {
+	if (!url || !url.trim()) {
+		throw new NodeOperationError(context.getNode(), 'URL is required.');
+	}
+	let parsed: URL;
+	try {
+		parsed = new URL(url);
+	} catch {
+		throw new NodeOperationError(
+			context.getNode(),
+			`"${url}" is not a valid URL. Include the scheme, e.g. https://example.com.`,
+		);
+	}
+	if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+		throw new NodeOperationError(
+			context.getNode(),
+			`Only http:// and https:// URLs are supported, got "${parsed.protocol}//".`,
+		);
+	}
+}
+
+export function assertValidGuid(context: IExecuteFunctions, jobId: string): void {
+	if (!/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(jobId)) {
+		throw new NodeOperationError(
+			context.getNode(),
+			`"${jobId}" is not a valid screenshot job ID (expected a GUID returned by a create/capture operation).`,
+		);
+	}
+}

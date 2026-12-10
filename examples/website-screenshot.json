@@ -1,0 +1,48 @@
+{
+	"name": "Page-Ops — Website Screenshot",
+	"nodes": [
+		{
+			"parameters": {},
+			"id": "manual-trigger",
+			"name": "When clicking 'Execute Workflow'",
+			"type": "n8n-nodes-base.manualTrigger",
+			"typeVersion": 1,
+			"position": [240, 300]
+		},
+		{
+			"parameters": {
+				"operation": "captureWebsite",
+				"url": "https://app.page-ops.com/",
+				"options": {
+					"waitUntil": "networkidle",
+					"viewportWidth": 1440,
+					"viewportHeight": 900
+				},
+				"polling": {
+					"pollIntervalMs": 2000,
+					"maxWaitMs": 60000
+				}
+			},
+			"id": "pageops-capture",
+			"name": "Page-Ops",
+			"type": "n8n-nodes-pageops.pageOps",
+			"typeVersion": 1,
+			"position": [480, 300],
+			"credentials": {
+				"pageOpsApi": {
+					"id": "",
+					"name": "Page-Ops account"
+				}
+			}
+		}
+	],
+	"connections": {
+		"When clicking 'Execute Workflow'": {
+			"main": [[{ "node": "Page-Ops", "type": "main", "index": 0 }]]
+		}
+	},
+	"pinData": {},
+	"meta": {
+		"description": "Captures a viewport screenshot of a website. Requires a Page-Ops API credential (API key from https://app.page-ops.com)."
+	}
+}

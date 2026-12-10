@@ -1,0 +1,64 @@
+{
+	"name": "Page-Ops — Scheduled Screenshot Monitoring",
+	"nodes": [
+		{
+			"parameters": {
+				"rule": {
+					"interval": [{ "field": "hours", "hoursInterval": 6 }]
+				}
+			},
+			"id": "schedule-trigger",
+			"name": "Schedule Trigger",
+			"type": "n8n-nodes-base.scheduleTrigger",
+			"typeVersion": 1.2,
+			"position": [220, 300]
+		},
+		{
+			"parameters": {
+				"operation": "captureFullPage",
+				"url": "https://app.page-ops.com/",
+				"options": {
+					"waitUntil": "load",
+					"autoScroll": true
+				},
+				"polling": {
+					"pollIntervalMs": 3000,
+					"maxWaitMs": 120000
+				}
+			},
+			"id": "pageops-fullpage",
+			"name": "Page-Ops",
+			"type": "n8n-nodes-pageops.pageOps",
+			"typeVersion": 1,
+			"position": [460, 300],
+			"credentials": {
+				"pageOpsApi": {
+					"id": "",
+					"name": "Page-Ops account"
+				}
+			}
+		},
+		{
+			"parameters": {
+				"jsCode": "// Reshape the Page-Ops result for downstream systems\nconst item = $input.first().json;\nreturn [{\n  json: {\n    capturedAt: new Date().toISOString(),\n    jobId: item.jobId,\n    status: item.status,\n    screenshotUrl: item.result?.url,\n    truncated: item.result?.truncated ?? false,\n  },\n}];"
+			},
+			"id": "format-result",
+			"name": "Format Result",
+			"type": "n8n-nodes-base.code",
+			"typeVersion": 2,
+			"position": [680, 300]
+		}
+	],
+	"connections": {
+		"Schedule Trigger": {
+			"main": [[{ "node": "Page-Ops", "type": "main", "index": 0 }]]
+		},
+		"Page-Ops": {
+			"main": [[{ "node": "Format Result", "type": "main", "index": 0 }]]
+		}
+	},
+	"pinData": {},
+	"meta": {
+		"description": "Captures a full-page screenshot every 6 hours and normalizes the result. Connect the Format Result node to storage, email, or a monitoring channel. Requires a Page-Ops API credential (https://app.page-ops.com)."
+	}
+}
