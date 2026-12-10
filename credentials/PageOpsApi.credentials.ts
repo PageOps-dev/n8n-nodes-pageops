@@ -24,7 +24,7 @@ export class PageOpsApi implements ICredentialType {
 			displayName: 'Base URL',
 			name: 'baseUrl',
 			type: 'string',
-			default: 'https://app.page-ops.com',
+			default: 'https://api.page-ops.com',
 			required: true,
 			description:
 				'Base URL of the Page-Ops application. Only change this if you run a self-hosted deployment.',

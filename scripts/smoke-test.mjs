@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const { PageOps } = require('../dist/nodes/PageOps/PageOps.node.js');
 
 const API_KEY = process.env.PAGEOPS_API_KEY;
-const BASE_URL = (process.env.PAGEOPS_BASE_URL || 'https://app.page-ops.com').replace(/\/+$/, '');
+const BASE_URL = (process.env.PAGEOPS_BASE_URL || 'https://api.page-ops.com').replace(/\/+$/, '');
 
 if (!API_KEY) {
 	console.error('Set PAGEOPS_API_KEY first.');

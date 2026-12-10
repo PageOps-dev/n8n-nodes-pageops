@@ -34,7 +34,7 @@ function fakeContext(opts: FakeContextOptions): IExecuteFunctions {
 			name in opts.parameters ? opts.parameters[name] : fallback,
 		getCredentials: async () => ({
 			apiKey: 'test-key',
-			baseUrl: 'https://app.page-ops.com',
+			baseUrl: 'https://api.page-ops.com',
 		}),
 		getNode: () => ({ name: 'Page-Ops' }),
 		continueOnFail: () => opts.continueOnFail ?? false,
@@ -92,10 +92,10 @@ describe('PageOps node', () => {
 			expect(out[0].json.status).toBe('completed');
 			expect(out[0].json.result).toEqual({ url: 'https://cdn.page-ops.com/x.png' });
 			expect(calls[0].options.method).toBe('POST');
-			expect(calls[0].options.url).toBe('https://app.page-ops.com/api/v1/screenshots');
+			expect(calls[0].options.url).toBe('https://api.page-ops.com/api/v1/screenshots');
 			expect(calls[1].options.method).toBe('GET');
 			expect(calls[1].options.url).toBe(
-				`https://app.page-ops.com/api/v1/screenshots/${GUID}`,
+				`https://api.page-ops.com/api/v1/screenshots/${GUID}`,
 			);
 		});
 

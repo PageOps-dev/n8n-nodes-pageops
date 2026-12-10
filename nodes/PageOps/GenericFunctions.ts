@@ -27,7 +27,7 @@ export async function pageOpsApiRequest(
 	const credentials = (await this.getCredentials('pageOpsApi')) as {
 		baseUrl?: string;
 	};
-	const baseUrl = (credentials.baseUrl || 'https://app.page-ops.com').replace(/\/+$/, '');
+	const baseUrl = (credentials.baseUrl || 'https://api.page-ops.com').replace(/\/+$/, '');
 
 	const options: IHttpRequestOptions = {
 		method,

@@ -49,7 +49,7 @@ The node uses a **Page-Ops API key** (workspace-scoped).
 1. Sign in at [app.page-ops.com](https://app.page-ops.com/) and create an API key in your workspace console.
 2. In n8n, create credentials of type **Page-Ops API**:
    - **API Key** — stored encrypted by n8n, never logged or included in node output.
-   - **Base URL** — defaults to `https://app.page-ops.com`. Only change for a self-hosted deployment.
+   - **Base URL** — defaults to `https://api.page-ops.com`. Only change for a self-hosted deployment.
 
 All API calls authenticate with `Authorization: Bearer <api key>`.
 
