@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+
 import {
 	IExecuteFunctions,
 	IHookFunctions,
@@ -262,6 +264,60 @@ export function assertValidUrl(context: IExecuteFunctions, url: string): void {
 			`Only http:// and https:// URLs are supported, got "${parsed.protocol}//".`,
 		);
 	}
+}
+
+const DEFAULT_SIGNATURE_TOLERANCE_SECONDS = 300;
+
+/**
+ * Verify the X-PageOps-Signature header of an incoming webhook delivery.
+ * Header format: "t={unixSeconds},v1={hmacSha256Hex}", signature is
+ * HMAC-SHA256 over "{t}.{rawBody}" keyed by the endpoint secret (whsec_...).
+ */
+export function verifyWebhookSignature(
+	rawBody: Buffer | string,
+	signatureHeader: string | undefined,
+	secret: string | undefined,
+	toleranceSeconds = DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
+): boolean {
+	if (!rawBody || !signatureHeader || !secret) {
+		return false;
+	}
+
+	let timestamp = NaN;
+	let signature = '';
+	for (const part of signatureHeader.split(',')) {
+		const idx = part.indexOf('=');
+		if (idx === -1) continue;
+		const key = part.slice(0, idx);
+		const value = part.slice(idx + 1);
+		if (key === 't') timestamp = Number(value);
+		else if (key === 'v1') signature = value;
+	}
+
+	if (!Number.isFinite(timestamp) || !timestamp || !signature) {
+		return false;
+	}
+
+	const age = Math.abs(Math.floor(Date.now() / 1000) - timestamp);
+	if (age > toleranceSeconds) {
+		return false;
+	}
+
+	const body = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(String(rawBody), 'utf8');
+	const expected = crypto
+		.createHmac('sha256', Buffer.from(secret, 'utf8'))
+		.update(`${timestamp}.`)
+		.update(body)
+		.digest();
+
+	let actual: Buffer;
+	try {
+		actual = Buffer.from(signature, 'hex');
+	} catch {
+		return false;
+	}
+
+	return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 
 export function assertValidGuid(context: IExecuteFunctions, jobId: string): void {

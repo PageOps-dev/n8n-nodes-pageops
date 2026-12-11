@@ -137,6 +137,52 @@ if (job?.jobId) {
 	]);
 }
 
+// Webhook endpoint management API (used by PageOpsTrigger) — create/list/get/delete.
+process.stdout.write('\n=== webhook-endpoints CRUD ===\n');
+async function api(method, path, body) {
+	const res = await fetch(`${BASE_URL}${path}`, {
+		method,
+		headers: { Authorization: `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
+		body: body ? JSON.stringify(body) : undefined,
+	});
+	const text = await res.text();
+	let json = null;
+	try { json = text ? JSON.parse(text) : null; } catch { /* ignore */ }
+	return { status: res.status, json };
+}
+
+try {
+	const created = await api('POST', '/api/v1/webhook-endpoints', {
+		url: 'https://example.com/pageops-smoke',
+		events: ['screenshot.completed'],
+	});
+	const endpointId = created.json?.id;
+	console.log(`  ${created.status === 201 && endpointId ? 'PASS' : 'FAIL'} create endpoint (HTTP ${created.status})`);
+	if (!(created.status === 201 && endpointId)) failed++;
+	console.log(`  ${created.json?.secret?.startsWith('whsec_') ? 'PASS' : 'FAIL'} returned whsec_ secret`);
+	if (!created.json?.secret?.startsWith('whsec_')) failed++;
+
+	if (endpointId) {
+		const list = await api('GET', '/api/v1/webhook-endpoints');
+		const listed = list.json?.endpoints?.some((e) => e.id === endpointId);
+		console.log(`  ${listed ? 'PASS' : 'FAIL'} endpoint appears in list`);
+		if (!listed) failed++;
+
+		const got = await api('GET', `/api/v1/webhook-endpoints/${endpointId}`);
+		console.log(`  ${got.status === 200 && got.json?.id === endpointId ? 'PASS' : 'FAIL'} get endpoint by id`);
+		if (!(got.status === 200 && got.json?.id === endpointId)) failed++;
+
+		const del = await api('DELETE', `/api/v1/webhook-endpoints/${endpointId}`);
+		const gone = await api('GET', `/api/v1/webhook-endpoints/${endpointId}`);
+		const deletedOk = del.status === 204 && gone.status === 404;
+		console.log(`  ${deletedOk ? 'PASS' : 'FAIL'} delete endpoint (DELETE ${del.status}, GET after ${gone.status})`);
+		if (!deletedOk) failed++;
+	}
+} catch (err) {
+	failed++;
+	console.log(`  FAIL threw: ${err.message}`);
+}
+
 // Error-path check: invalid URL should produce a clear validation error.
 process.stdout.write('\n=== invalid URL (expect clean error) ===\n');
 try {

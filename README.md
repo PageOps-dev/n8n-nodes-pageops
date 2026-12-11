@@ -5,6 +5,7 @@ n8n community node for the **[Page-Ops](https://app.page-ops.com/) Screenshot AP
 - [Installation](#installation)
 - [Credentials](#credentials)
 - [Operations](#operations)
+- [Page-Ops Trigger (webhooks)](#page-ops-trigger-webhooks)
 - [Parameter reference](#parameter-reference)
 - [Output](#output)
 - [Example workflows](#example-workflows)
@@ -76,6 +77,33 @@ The three *Capture* operations are the recommended simple path: they create the 
 ### Sync mode (Create Screenshot Job only)
 
 The API honors `mode: "sync"` only when `timeoutMs` is between 1 and 9999 ms **and** `fullPage` is false; otherwise it silently falls back to async. The node validates the range for you.
+
+## Page-Ops Trigger (webhooks)
+
+The package also ships a **Page-Ops Trigger** node — use it instead of polling when you want a workflow to start as soon as a screenshot finishes.
+
+How it works:
+
+1. Add **Page-Ops Trigger** to a workflow, select the **Events** (`screenshot.created`, `screenshot.completed`, `screenshot.failed`), and attach your Page-Ops credential.
+2. When the workflow is **activated**, the node registers the n8n webhook URL as an endpoint in your Page-Ops workspace via `POST /api/v1/webhook-endpoints` and stores the returned `whsec_` signing secret.
+3. Incoming deliveries are verified against `X-PageOps-Signature` (HMAC-SHA256 with a 5-minute timestamp tolerance); unsigned or tampered requests are rejected with `401`.
+4. When the workflow is **deactivated**, the endpoint is deleted again — no orphaned webhooks.
+
+> **Requirement:** the n8n instance must be reachable from the internet over HTTPS (Page-Ops only delivers to public `https://` URLs). On a private/local instance the node works in *test* mode only via "Listen for test event" against a Page-Ops deployment that can reach you, or use **Wait for Job** polling instead.
+
+Each event item contains the delivery envelope plus the delivery headers:
+
+```json
+{
+	"id": "evt_...",
+	"type": "screenshot.completed",
+	"createdAt": "2026-01-01T00:00:00Z",
+	"data": { "jobId": "...", "status": "completed", "result": { "url": "https://..." } },
+	"headers": { "event": "screenshot.completed", "delivery": "..." }
+}
+```
+
+The management API used by the trigger (`/api/v1/webhook-endpoints`: `POST`, `GET`, `GET /{id}`, `DELETE /{id}`) is part of the Page-Ops Screenshot API v1; the same endpoints can be called directly if you manage webhooks outside n8n.
 
 ## Parameter reference
 
