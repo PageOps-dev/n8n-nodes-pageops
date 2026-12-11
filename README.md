@@ -158,9 +158,63 @@ Each item returns the API response:
 
 ## Example workflows
 
+### Minimal workflow — copy & import
+
+In n8n, open a workflow and press **Ctrl+V / Cmd+V** (or use **Import from clipboard**), then select your Page-Ops credential on the node:
+
+```json
+{
+	"name": "Page-Ops — Website Screenshot",
+	"nodes": [
+		{
+			"parameters": {},
+			"id": "manual-trigger",
+			"name": "When clicking 'Execute Workflow'",
+			"type": "n8n-nodes-base.manualTrigger",
+			"typeVersion": 1,
+			"position": [240, 300]
+		},
+		{
+			"parameters": {
+				"operation": "captureWebsite",
+				"url": "https://app.page-ops.com/",
+				"options": {
+					"waitUntil": "networkidle",
+					"viewportWidth": 1440,
+					"viewportHeight": 900
+				},
+				"polling": {
+					"pollIntervalMs": 2000,
+					"maxWaitMs": 60000
+				}
+			},
+			"id": "pageops-capture",
+			"name": "Page-Ops",
+			"type": "n8n-nodes-pageops.pageOps",
+			"typeVersion": 1,
+			"position": [480, 300],
+			"credentials": {
+				"pageOpsApi": {
+					"id": "",
+					"name": "Page-Ops account"
+				}
+			}
+		}
+	],
+	"connections": {
+		"When clicking 'Execute Workflow'": {
+			"main": [[{ "node": "Page-Ops", "type": "main", "index": 0 }]]
+		}
+	},
+	"pinData": {}
+}
+```
+
+### More examples
+
 Importable JSON files live in [`examples/`](examples/):
 
-1. **`website-screenshot.json`** — manual trigger → viewport screenshot.
+1. **`website-screenshot.json`** — the minimal workflow above.
 2. **`scheduled-monitoring.json`** — captures a full-page screenshot every 6 hours and normalizes the result for storage/alerting.
 3. **`ai-agent-screenshot.json`** — exposes the node as a tool (`$fromAI`) to an n8n AI Agent. Requires an LLM credential (e.g. OpenAI) in addition to the Page-Ops credential.
 
@@ -196,11 +250,14 @@ Unit tests mock HTTP and need no credentials. To run the node against the live A
 
 ## Publishing
 
+Releases are published by the GitHub Action in [`.github/workflows/release.yml`](.github/workflows/release.yml), triggered by pushing a `v*` tag:
+
 ```bash
-npm version patch
-npm run build
-npm publish --access public
+npm version patch          # bumps version + creates git tag vX.Y.Z
+git push --follow-tags     # pushing the tag starts the release workflow
 ```
+
+The workflow runs lint + tests + build, then `npm publish --provenance --access public` using **npm Trusted Publishing (OIDC)** — no npm token is stored in repo secrets. Requirements on the npm side: the package's *Trusted Publisher* must be configured for `PageOps-dev/n8n-nodes-pageops` / `release.yml` on npmjs.com. Provenance attestation shows on the package page as "published via GitHub Actions".
 
 Requirements already in place: `n8n-nodes-*` name, `n8n-community-node-package` keyword, `n8n` section in `package.json`, MIT license, `files: ["dist"]`.
 
