@@ -152,7 +152,9 @@ export class PageOpsTrigger implements INodeType {
 			const secret = staticData.webhookSecret as string | undefined;
 
 			if (!verifyWebhookSignature(rawBody, signatureHeader, secret)) {
-				return { webhookResponse: 401 };
+				const res = this.getResponseObject();
+				res.status(401).json({ error: 'invalid_signature' });
+				return { noWebhookResponse: true };
 			}
 		}
 

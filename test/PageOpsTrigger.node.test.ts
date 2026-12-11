@@ -68,6 +68,7 @@ function fakeWebhookContext(opts: {
 	headers: Record<string, string>;
 	body: IDataObject;
 	rawBody?: Buffer;
+	response?: { status: jest.Mock; json: jest.Mock };
 }): IWebhookFunctions {
 	const ctx = {
 		getWorkflowStaticData: () => opts.staticData,
@@ -79,6 +80,7 @@ function fakeWebhookContext(opts: {
 			rawBody: opts.rawBody ?? Buffer.from(JSON.stringify(opts.body), 'utf8'),
 			body: opts.body,
 		}),
+		getResponseObject: () => opts.response,
 		getNode: () => ({ name: 'Page-Ops Trigger' }),
 	};
 	return ctx as unknown as IWebhookFunctions;
@@ -172,16 +174,20 @@ describe('PageOpsTrigger webhook handler', () => {
 		expect((res.workflowData![0][0].json.headers as IDataObject).delivery).toBe('d1');
 	});
 
-	it('rejects an invalid signature with 401', async () => {
+	it('rejects an invalid signature with HTTP 401', async () => {
+		const response = { status: jest.fn().mockReturnThis(), json: jest.fn() };
 		const ctx = fakeWebhookContext({
 			parameters: { events: ['screenshot.completed'], verifySignature: true },
 			staticData: { webhookId: ENDPOINT_ID, webhookSecret: SECRET },
 			headers: { 'x-pageops-signature': 't=1,v1=deadbeef' },
 			body: payload,
+			response,
 		});
 
 		const res = await node.webhook.call(ctx);
-		expect(res.webhookResponse).toBe(401);
+		expect(response.status).toHaveBeenCalledWith(401);
+		expect(response.json).toHaveBeenCalledWith({ error: 'invalid_signature' });
+		expect(res.noWebhookResponse).toBe(true);
 		expect(res.workflowData).toBeUndefined();
 	});
 
