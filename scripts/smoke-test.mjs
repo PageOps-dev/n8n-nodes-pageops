@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Page-Ops n8n node — live API smoke test.
+ * PageOps n8n node — live API smoke test.
  *
  * Usage:
  *   PAGEOPS_API_KEY=sk_... node scripts/smoke-test.mjs
  *   PAGEOPS_API_KEY=sk_... PAGEOPS_BASE_URL=https://app.page-ops.com node scripts/smoke-test.mjs
  *
  * Exercises the node exactly as n8n would (same execute() path) against the
- * real Page-Ops API. No key material is printed.
+ * real PageOps API. No key material is printed.
  */
 
 import { createRequire } from 'node:module';
@@ -28,7 +28,7 @@ function makeContext(parameters, items = [{ json: {} }]) {
 		getNodeParameter: (name, _i, fallback) =>
 			name in parameters ? parameters[name] : fallback,
 		getCredentials: async () => ({ apiKey: API_KEY, baseUrl: BASE_URL }),
-		getNode: () => ({ name: 'Page-Ops' }),
+		getNode: () => ({ name: 'PageOps' }),
 		continueOnFail: () => false,
 		helpers: {
 			httpRequestWithAuthentication: async (_cred, options) => {

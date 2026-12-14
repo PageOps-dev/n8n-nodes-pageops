@@ -16,7 +16,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Perform an authenticated request against the Page-Ops API.
+ * Perform an authenticated request against the PageOps API.
  * Retries transient failures (408, 429, 5xx) with exponential backoff.
  */
 export async function pageOpsApiRequest(
@@ -101,26 +101,26 @@ function toFriendlyError(
 			break;
 		case 401:
 			message =
-				'Authentication failed. Check that your Page-Ops API key is correct and has not been revoked.';
+				'Authentication failed. Check that your PageOps API key is correct and has not been revoked.';
 			break;
 		case 402:
 			message =
-				'Page-Ops quota exceeded. Your workspace has used up its screenshot allowance for the current billing period.';
+				'PageOps quota exceeded. Your workspace has used up its screenshot allowance for the current billing period.';
 			break;
 		case 404:
 			message = 'Not found. The screenshot job does not exist or belongs to a different workspace.';
 			break;
 		case 429:
 			message =
-				'Page-Ops rate limit reached. Slow down your workflow or reduce the number of parallel items.';
+				'PageOps rate limit reached. Slow down your workflow or reduce the number of parallel items.';
 			break;
 		case 503:
 			message = apiError === 'queue_full'
-				? 'Page-Ops queue is full. The system is busy — retry later.'
-				: 'Page-Ops service is temporarily unavailable. Retry later.';
+				? 'PageOps queue is full. The system is busy — retry later.'
+				: 'PageOps service is temporarily unavailable. Retry later.';
 			break;
 		default:
-			message = apiMessage || err.message || `Page-Ops API request failed (HTTP ${statusCode ?? 'unknown'})`;
+			message = apiMessage || err.message || `PageOps API request failed (HTTP ${statusCode ?? 'unknown'})`;
 	}
 
 	// Never leak the API key into error output.
@@ -207,8 +207,6 @@ export function buildScreenshotBody(
 		'locale',
 		'timezoneId',
 		'deviceScaleFactor',
-		'isMobile',
-		'hasTouch',
 		'proxy',
 		'trace',
 		'har',

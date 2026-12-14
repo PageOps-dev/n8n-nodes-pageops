@@ -36,7 +36,7 @@ function fakeContext(opts: FakeContextOptions): IExecuteFunctions {
 			apiKey: 'test-key',
 			baseUrl: 'https://api.page-ops.com',
 		}),
-		getNode: () => ({ name: 'Page-Ops' }),
+		getNode: () => ({ name: 'PageOps' }),
 		continueOnFail: () => opts.continueOnFail ?? false,
 		helpers: {
 			httpRequestWithAuthentication: async (

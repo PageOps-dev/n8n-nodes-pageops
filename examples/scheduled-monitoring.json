@@ -1,5 +1,5 @@
 {
-	"name": "Page-Ops — Scheduled Screenshot Monitoring",
+	"name": "PageOps — Scheduled Screenshot Monitoring",
 	"nodes": [
 		{
 			"parameters": {
@@ -27,20 +27,20 @@
 				}
 			},
 			"id": "pageops-fullpage",
-			"name": "Page-Ops",
+			"name": "PageOps",
 			"type": "n8n-nodes-pageops.pageOps",
 			"typeVersion": 1,
 			"position": [460, 300],
 			"credentials": {
 				"pageOpsApi": {
 					"id": "",
-					"name": "Page-Ops account"
+					"name": "PageOps account"
 				}
 			}
 		},
 		{
 			"parameters": {
-				"jsCode": "// Reshape the Page-Ops result for downstream systems\nconst item = $input.first().json;\nreturn [{\n  json: {\n    capturedAt: new Date().toISOString(),\n    jobId: item.jobId,\n    status: item.status,\n    screenshotUrl: item.result?.url,\n    truncated: item.result?.truncated ?? false,\n  },\n}];"
+				"jsCode": "// Reshape the PageOps result for downstream systems\nconst item = $input.first().json;\nreturn [{\n  json: {\n    capturedAt: new Date().toISOString(),\n    jobId: item.jobId,\n    status: item.status,\n    screenshotUrl: item.result?.url,\n    truncated: item.result?.truncated ?? false,\n  },\n}];"
 			},
 			"id": "format-result",
 			"name": "Format Result",
@@ -51,14 +51,14 @@
 	],
 	"connections": {
 		"Schedule Trigger": {
-			"main": [[{ "node": "Page-Ops", "type": "main", "index": 0 }]]
+			"main": [[{ "node": "PageOps", "type": "main", "index": 0 }]]
 		},
-		"Page-Ops": {
+		"PageOps": {
 			"main": [[{ "node": "Format Result", "type": "main", "index": 0 }]]
 		}
 	},
 	"pinData": {},
 	"meta": {
-		"description": "Captures a full-page screenshot every 6 hours and normalizes the result. Connect the Format Result node to storage, email, or a monitoring channel. Requires a Page-Ops API credential (https://app.page-ops.com)."
+		"description": "Captures a full-page screenshot every 6 hours and normalizes the result. Connect the Format Result node to storage, email, or a monitoring channel. Requires a PageOps API credential (https://app.page-ops.com)."
 	}
 }

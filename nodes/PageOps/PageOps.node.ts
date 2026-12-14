@@ -182,13 +182,6 @@ const screenshotOptions: INodeTypeDescription['properties'] = [
 				description: 'Image format. Currently only PNG is supported by the API.',
 			},
 			{
-				displayName: 'Has Touch',
-				name: 'hasTouch',
-				type: 'boolean',
-				default: false,
-				description: 'Whether the emulated browser reports touch support',
-			},
-			{
 				displayName: 'Include DOM',
 				name: 'returnDom',
 				type: 'boolean',
@@ -215,14 +208,6 @@ const screenshotOptions: INodeTypeDescription['properties'] = [
 				type: 'boolean',
 				default: false,
 				description: 'Whether the job should record a Playwright trace for debugging',
-			},
-			{
-				displayName: 'Is Mobile',
-				name: 'isMobile',
-				type: 'boolean',
-				default: false,
-				description:
-					'Whether the page should behave as on a mobile device. Does not change viewport or user agent by itself.',
 			},
 			{
 				displayName: 'Locale',
@@ -323,15 +308,15 @@ const screenshotOptions: INodeTypeDescription['properties'] = [
 
 export class PageOps implements INodeType {
 	description: INodeTypeDescription = {
-		displayName: 'Page-Ops',
+		displayName: 'PageOps',
 		name: 'pageOps',
 		icon: 'file:pageops.svg',
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"]}}',
 		description:
-			'Capture website screenshots with the Page-Ops Screenshot API (https://app.page-ops.com)',
-		defaults: { name: 'Page-Ops' },
+			'Capture website screenshots with the PageOps Screenshot API (https://app.page-ops.com)',
+		defaults: { name: 'PageOps' },
 		inputs: ['main'],
 		outputs: ['main'],
 		credentials: [{ name: 'pageOpsApi', required: true }],

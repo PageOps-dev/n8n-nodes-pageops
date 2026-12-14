@@ -6,7 +6,7 @@ import {
 
 export class PageOpsApi implements ICredentialType {
 	name = 'pageOpsApi';
-	displayName = 'Page-Ops API';
+	displayName = 'PageOps API';
 	documentationUrl = 'https://app.page-ops.com/';
 	icon = 'file:pageops.svg' as const;
 	properties: INodeProperties[] = [
@@ -18,7 +18,7 @@ export class PageOpsApi implements ICredentialType {
 			default: '',
 			required: true,
 			description:
-				'Your Page-Ops workspace API key. Create one in the Page-Ops console at https://app.page-ops.com.',
+				'Your PageOps workspace API key. Create one in the PageOps console at https://app.page-ops.com.',
 		},
 		{
 			displayName: 'Base URL',
@@ -27,7 +27,7 @@ export class PageOpsApi implements ICredentialType {
 			default: 'https://api.page-ops.com',
 			required: true,
 			description:
-				'Base URL of the Page-Ops application. Only change this if you run a self-hosted deployment.',
+				'Base URL of the PageOps application. Only change this if you run a self-hosted deployment.',
 		},
 	];
 	authenticate: IAuthenticateGeneric = {

@@ -34,7 +34,7 @@ function fakeHookContext(opts: {
 			apiKey: 'test-key',
 			baseUrl: 'https://api.page-ops.com',
 		}),
-		getNode: () => ({ name: 'Page-Ops Trigger' }),
+		getNode: () => ({ name: 'PageOps Trigger' }),
 		helpers: {
 			httpRequestWithAuthentication: async (
 				_credType: string,
@@ -81,7 +81,7 @@ function fakeWebhookContext(opts: {
 			body: opts.body,
 		}),
 		getResponseObject: () => opts.response,
-		getNode: () => ({ name: 'Page-Ops Trigger' }),
+		getNode: () => ({ name: 'PageOps Trigger' }),
 	};
 	return ctx as unknown as IWebhookFunctions;
 }

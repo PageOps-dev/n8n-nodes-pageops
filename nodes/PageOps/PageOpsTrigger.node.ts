@@ -25,14 +25,14 @@ interface IWebhookEndpointResponse {
 
 export class PageOpsTrigger implements INodeType {
 	description: INodeTypeDescription = {
-		displayName: 'Page-Ops Trigger',
+		displayName: 'PageOps Trigger',
 		name: 'pageOpsTrigger',
 		icon: 'file:pageops.svg',
 		group: ['trigger'],
 		version: 1,
 		description:
-			'Starts the workflow when a Page-Ops screenshot event is delivered to a webhook endpoint.',
-		defaults: { name: 'Page-Ops Trigger' },
+			'Starts the workflow when a PageOps screenshot event is delivered to a webhook endpoint.',
+		defaults: { name: 'PageOps Trigger' },
 		inputs: [],
 		outputs: ['main'],
 		credentials: [{ name: 'pageOpsApi', required: true }],
@@ -47,7 +47,7 @@ export class PageOpsTrigger implements INodeType {
 		properties: [
 			{
 				displayName:
-					'This n8n instance must be reachable from the internet over HTTPS. When the workflow is activated, a webhook endpoint is registered automatically in your Page-Ops workspace; it is removed again when the workflow is deactivated.',
+					'This n8n instance must be reachable from the internet over HTTPS. When the workflow is activated, a webhook endpoint is registered automatically in your PageOps workspace; it is removed again when the workflow is deactivated.',
 				name: 'notice',
 				type: 'notice',
 				default: '',
@@ -59,7 +59,7 @@ export class PageOpsTrigger implements INodeType {
 				required: true,
 				default: ['screenshot.completed'],
 				options: WEBHOOK_EVENTS,
-				description: 'The Page-Ops screenshot events to subscribe to',
+				description: 'The PageOps screenshot events to subscribe to',
 			},
 			{
 				displayName: 'Verify Signature',
@@ -104,7 +104,7 @@ export class PageOpsTrigger implements INodeType {
 				})) as unknown as IWebhookEndpointResponse;
 
 				if (!response?.id || !response.secret) {
-					throw new Error('Page-Ops did not return a webhook endpoint ID and secret.');
+					throw new Error('PageOps did not return a webhook endpoint ID and secret.');
 				}
 
 				const staticData = this.getWorkflowStaticData('node');

@@ -1,5 +1,5 @@
 {
-	"name": "Page-Ops — AI Agent Website Screenshot",
+	"name": "PageOps — AI Agent Website Screenshot",
 	"nodes": [
 		{
 			"parameters": {},
@@ -59,7 +59,7 @@
 			"credentials": {
 				"pageOpsApi": {
 					"id": "",
-					"name": "Page-Ops account"
+					"name": "PageOps account"
 				}
 			}
 		}
@@ -77,6 +77,6 @@
 	},
 	"pinData": {},
 	"meta": {
-		"description": "Exposes Page-Ops as a tool to an AI agent. Requires: (1) Page-Ops API credential from https://app.page-ops.com, (2) an OpenAI (or other LLM) credential, and (3) n8n AI/LangChain nodes (built into recent n8n versions)."
+		"description": "Exposes PageOps as a tool to an AI agent. Requires: (1) PageOps API credential from https://app.page-ops.com, (2) an OpenAI (or other LLM) credential, and (3) n8n AI/LangChain nodes (built into recent n8n versions)."
 	}
 }
