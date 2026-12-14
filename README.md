@@ -276,8 +276,7 @@ Only parameters actually implemented by `POST /api/v1/screenshots` are exposed.
 |---|---|---|
 | `viewportWidth` / `viewportHeight` | number | Custom viewport. Defaults to `1280 × 720`. |
 | `format` | option | `png` only — the API currently always returns PNG. |
-| `device` | option | `desktop`, `iphone`, `ipad`, `pixel`. Sets UA, viewport and mobile/touch emulation together. |
-| `strictDevice` | boolean | Fail instead of falling back for unsupported devices. |
+| `device` | option | `desktop`, `iphone`, `ipad`, `pixel`. Sets UA, viewport and mobile/touch emulation together. Unknown values are rejected by the API (HTTP 400). |
 | `colorScheme` | option | `light`, `dark`, `no-preference`. |
 | `locale` | string | Browser locale, e.g. `en-US`. Also affects `Accept-Language`. |
 | `timezoneId` | string | IANA timezone, e.g. `Europe/Berlin`. Invalid values are rejected by the API (HTTP 400). |

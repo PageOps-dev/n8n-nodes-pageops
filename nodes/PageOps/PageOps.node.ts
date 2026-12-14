@@ -233,14 +233,6 @@ const screenshotOptions: INodeTypeDescription['properties'] = [
 				description: 'Proxy server used to load the page',
 			},
 			{
-				displayName: 'Strict Device',
-				name: 'strictDevice',
-				type: 'boolean',
-				default: false,
-				description:
-					'Whether an unsupported device preset should fail instead of falling back',
-			},
-			{
 				displayName: 'Timezone',
 				name: 'timezoneId',
 				type: 'string',

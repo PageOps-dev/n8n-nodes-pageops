@@ -202,7 +202,6 @@ export function buildScreenshotBody(
 		'javascript',
 		'css',
 		'device',
-		'strictDevice',
 		'colorScheme',
 		'locale',
 		'timezoneId',
