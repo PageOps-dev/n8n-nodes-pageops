@@ -14,6 +14,7 @@
 	"homepage": "https://app.page-ops.com/",
 	"author": {
 		"name": "PageOps",
+		"email": "helpdesk@page-ops.com",
 		"url": "https://app.page-ops.com/"
 	},
 	"repository": {
