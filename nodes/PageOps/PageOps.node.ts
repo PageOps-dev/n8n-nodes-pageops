@@ -4,6 +4,9 @@ import {
 	INodeType,
 	INodeTypeDescription,
 	IDataObject,
+	JsonObject,
+	NodeApiError,
+	NodeConnectionTypes,
 	NodeOperationError,
 } from 'n8n-workflow';
 
@@ -308,58 +311,87 @@ export class PageOps implements INodeType {
 		subtitle: '={{$parameter["operation"]}}',
 		description:
 			'Capture website screenshots with the PageOps Screenshot API (https://app.page-ops.com)',
+		usableAsTool: true,
 		defaults: { name: 'PageOps' },
-		inputs: ['main'],
-		outputs: ['main'],
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
 		credentials: [{ name: 'pageOpsApi', required: true }],
 		properties: [
+			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'options',
+				noDataExpression: true,
+				options: [
+					{
+						name: 'Screenshot',
+						value: 'screenshot',
+					},
+					{
+						name: 'Job',
+						value: 'job',
+					},
+				],
+				default: 'screenshot',
+			},
 			{
 				displayName: 'Operation',
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
+				displayOptions: { show: { resource: ['screenshot'] } },
 				options: [
 					{
 						name: 'Capture CSS Element',
 						value: 'captureElement',
-						description: `${captureNotice} Captures only the element matching a CSS selector.`,
+						description: `${captureNotice} Captures only the element matching a CSS selector`,
 						action: 'Capture a CSS element screenshot',
 					},
 					{
 						name: 'Capture Full Page',
 						value: 'captureFullPage',
-						description: `${captureNotice} Captures the entire scrollable page.`,
+						description: `${captureNotice} Captures the entire scrollable page`,
 						action: 'Capture a full page screenshot',
 					},
 					{
 						name: 'Capture Website',
 						value: 'captureWebsite',
-						description: `${captureNotice} Captures the visible viewport.`,
+						description: `${captureNotice} Captures the visible viewport`,
 						action: 'Capture a website screenshot',
 					},
+				],
+				default: 'captureWebsite',
+			},
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: { show: { resource: ['job'] } },
+				options: [
 					{
 						name: 'Create Screenshot Job',
 						value: 'createJob',
 						description:
-							'Create an asynchronous screenshot job and return immediately with the job ID.',
+							'Create an asynchronous screenshot job and return immediately with the job ID',
 						action: 'Create a screenshot job',
 					},
 					{
 						name: 'Get Job',
 						value: 'getJob',
 						description:
-							'Get the status of a screenshot job, including the screenshot URL once completed.',
+							'Get the status of a screenshot job, including the screenshot URL once completed',
 						action: 'Get a screenshot job',
 					},
 					{
 						name: 'Wait for Job',
 						value: 'waitForJob',
 						description:
-							'Poll a screenshot job until it completes, fails, expires, or a timeout is reached.',
+							'Poll a screenshot job until it completes, fails, expires, or a timeout is reached',
 						action: 'Wait for a screenshot job',
 					},
 				],
-				default: 'captureWebsite',
+				default: 'createJob',
 			},
 			{
 				displayName: 'URL',
@@ -575,7 +607,7 @@ export class PageOps implements INodeType {
 					});
 					continue;
 				}
-				throw error;
+				throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i });
 			}
 		}
 

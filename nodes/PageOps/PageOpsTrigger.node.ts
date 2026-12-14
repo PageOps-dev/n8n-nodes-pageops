@@ -5,6 +5,8 @@ import {
 	IWebhookFunctions,
 	IWebhookResponseData,
 	IDataObject,
+	NodeConnectionTypes,
+	NodeOperationError,
 } from 'n8n-workflow';
 
 import { pageOpsApiRequest, verifyWebhookSignature } from './GenericFunctions';
@@ -30,11 +32,12 @@ export class PageOpsTrigger implements INodeType {
 		icon: 'file:pageops.svg',
 		group: ['trigger'],
 		version: 1,
+		subtitle: '={{$parameter["events"].join(", ")}}',
 		description:
 			'Starts the workflow when a PageOps screenshot event is delivered to a webhook endpoint.',
 		defaults: { name: 'PageOps Trigger' },
 		inputs: [],
-		outputs: ['main'],
+		outputs: [NodeConnectionTypes.Main],
 		credentials: [{ name: 'pageOpsApi', required: true }],
 		webhooks: [
 			{
@@ -89,7 +92,8 @@ export class PageOpsTrigger implements INodeType {
 						0,
 					);
 					return true;
-				} catch {
+				} catch (error) {
+					this.logger.error('PageOps webhook endpoint check failed', { error });
 					return false;
 				}
 			},
@@ -104,7 +108,10 @@ export class PageOpsTrigger implements INodeType {
 				})) as unknown as IWebhookEndpointResponse;
 
 				if (!response?.id || !response.secret) {
-					throw new Error('PageOps did not return a webhook endpoint ID and secret.');
+					throw new NodeOperationError(
+					this.getNode(),
+					'PageOps did not return a webhook endpoint ID and secret.',
+				);
 				}
 
 				const staticData = this.getWorkflowStaticData('node');
@@ -126,7 +133,8 @@ export class PageOpsTrigger implements INodeType {
 							undefined,
 							0,
 						);
-					} catch {
+					} catch (error) {
+						this.logger.error('PageOps webhook endpoint delete failed', { error });
 						return false;
 					}
 				}

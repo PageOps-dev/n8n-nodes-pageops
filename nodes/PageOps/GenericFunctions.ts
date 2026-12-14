@@ -7,13 +7,10 @@ import {
 	IHttpRequestOptions,
 	IDataObject,
 	NodeOperationError,
+	sleep,
 } from 'n8n-workflow';
 
 const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
-
-function sleep(ms: number): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 /**
  * Perform an authenticated request against the PageOps API.
