@@ -320,6 +320,79 @@ describe('PageOps node', () => {
 	});
 });
 
+describe('request safety and supported options', () => {
+	it.each([408, 500, 502, 503, 504, 'ECONNRESET', 'ETIMEDOUT'])('does not repeat screenshot creation after %s', async (failure) => {
+		const calls: HttpCall[] = [];
+		const error = typeof failure === 'number' ? makeHttpError(failure)
+			: Object.assign(new Error(failure), { code: failure });
+		const ctx = fakeContext({
+			parameters: { operation: 'createJob', url: 'https://example.com', mode: 'async', jobOptions: {} },
+			calls,
+			responses: [() => Promise.reject(error), { jobId: GUID, status: 'pending' }],
+		});
+		await expect(new PageOps().execute.call(ctx)).rejects.toThrow('may already have been processed');
+		expect(calls).toHaveLength(1);
+	});
+
+	it.each(['ECONNRESET', 'ETIMEDOUT'])('retries safe GET queries after %s', async (code) => {
+		const calls: HttpCall[] = [];
+		const ctx = fakeContext({ parameters: { operation: 'getJob', jobId: GUID }, calls,
+			responses: [() => Promise.reject(Object.assign(new Error(code), { code })), { jobId: GUID, status: 'completed' }] });
+		await new PageOps().execute.call(ctx);
+		expect(calls).toHaveLength(2);
+	});
+
+	it.each(['captureWebsite', 'createJob'])('maps cookies and ignores retired fields during %s execution', async (operation) => {
+		const cookie = { name: 'sid', value: 'test', secure: true, httpOnly: true, sameSite: 'none', expires: 1893456000 };
+		const options = { cookies: { cookie: [cookie] }, proxy: 'http://ignored.invalid', trace: true, har: true, returnDom: true, returnNetwork: true, priority: 10 };
+		const calls: HttpCall[] = [];
+		const ctx = fakeContext({ parameters: { operation, url: 'https://example.com', options, jobOptions: options, mode: 'async' }, calls,
+			responses: [{ jobId: GUID, status: 'completed' }] });
+		await new PageOps().execute.call(ctx);
+		expect(calls[0].options.body).toEqual({ url: 'https://example.com', cookies: [cookie] });
+	});
+
+	it('does not cancel or recreate a job after Capture wait timeout', async () => {
+		const calls: HttpCall[] = [];
+		const ctx = fakeContext({ parameters: { operation: 'captureWebsite', url: 'https://example.com', polling: { pollIntervalMs: 100, maxWaitMs: 1 } }, calls,
+			responses: [{ jobId: GUID, status: 'pending' }, { jobId: GUID, status: 'processing' }] });
+		await expect(new PageOps().execute.call(ctx)).rejects.toThrow(GUID);
+		expect(calls.map((call) => call.options.method)).toEqual(['POST', 'GET']);
+	});
+
+	it('drops retired options from old workflows', () => {
+		const removed = { proxy: 'http://proxy.invalid', trace: true, har: true, returnDom: true, returnNetwork: true, priority: 9 };
+		expect(buildScreenshotBody('https://example.com', false, undefined, removed)).toEqual({ url: 'https://example.com' });
+		const properties = JSON.stringify(new PageOps().description.properties);
+		for (const key of Object.keys(removed)) expect(properties).not.toContain(`"name":"${key}"`);
+	});
+
+	it('exposes cookie security and expiry fields for both creation paths', () => {
+		const properties = new PageOps().description.properties;
+		for (const name of ['options', 'jobOptions']) {
+			const collection = properties.find((property) => property.name === name)!;
+			const cookies = (collection.options as Array<{ name: string; options?: Array<{ values: Array<{ name: string }> }> }>).find((option) => option.name === 'cookies')!;
+			expect(cookies.options![0].values.map((value) => value.name)).toEqual(['domain', 'expires', 'httpOnly', 'name', 'path', 'sameSite', 'secure', 'value']);
+		}
+		expect(properties.find((property) => property.name === 'mode')?.displayOptions?.show?.operation).toEqual(['createJob']);
+	});
+
+	it('maps all cookie fields preserving false, zero and empty cookie values', () => {
+		const cookie = { name: 'sid', value: '', domain: '.example.com', path: '/', secure: true, httpOnly: false, sameSite: 'none', expires: 0 };
+		expect(buildScreenshotBody('https://example.com', false, undefined, { cookies: { cookie: [cookie] } }).cookies).toEqual([cookie]);
+		expect(() => buildScreenshotBody('https://example.com', false, undefined, { cookies: { cookie: [{ ...cookie, secure: false }] } })).toThrow('require Secure=true');
+	});
+
+	it('returns a sync processing response without client polling', async () => {
+		const calls: HttpCall[] = [];
+		const ctx = fakeContext({ parameters: { operation: 'createJob', url: 'https://example.com', mode: 'sync', timeoutMs: 8000 }, calls,
+			responses: [{ jobId: GUID, status: 'processing' }] });
+		const [out] = await new PageOps().execute.call(ctx);
+		expect(out[0].json.status).toBe('processing');
+		expect(calls).toHaveLength(1);
+	});
+});
+
 describe('helpers', () => {
 	it('buildScreenshotBody maps options to API fields', () => {
 		const body = buildScreenshotBody('https://example.com', true, undefined, {

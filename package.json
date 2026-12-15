@@ -1,7 +1,7 @@
 {
 	"name": "n8n-nodes-pageops",
-	"version": "0.2.10",
-	"description": "n8n community node for the PageOps Screenshot API (https://app.page-ops.com). Capture website, full-page and CSS element screenshots.",
+	"version": "0.2.11",
+	"description": "Capture website screenshots, manage screenshot jobs, and trigger workflows on PageOps screenshot events.",
 	"keywords": [
 		"n8n",
 		"n8n-community-node-package",

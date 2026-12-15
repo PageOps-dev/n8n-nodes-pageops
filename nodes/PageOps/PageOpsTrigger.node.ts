@@ -9,7 +9,7 @@ import {
 	NodeOperationError,
 } from 'n8n-workflow';
 
-import { pageOpsApiRequest, verifyWebhookSignature } from './GenericFunctions';
+import { getHttpStatus, pageOpsApiRequest, verifyWebhookSignature } from './GenericFunctions';
 
 const WEBHOOK_EVENTS = [
 	{ name: 'Screenshot Created', value: 'screenshot.created' },
@@ -25,6 +25,26 @@ interface IWebhookEndpointResponse {
 	secret?: string;
 }
 
+function sameEvents(actual: string[], expected: string[]): boolean {
+	return Array.isArray(actual) && actual.length === expected.length
+		&& [...actual].sort().every((event, index) => event === [...expected].sort()[index]);
+}
+
+function clearEndpoint(data: IDataObject): void {
+	for (const key of ['webhookId', 'webhookSecret', 'webhookUrl', 'webhookEvents']) delete data[key];
+}
+
+async function getEndpoint(context: IHookFunctions, id: string): Promise<IWebhookEndpointResponse | undefined> {
+	try {
+		return await pageOpsApiRequest.call(context, 'GET', `/api/v1/webhook-endpoints/${id}`, undefined, 0) as unknown as IWebhookEndpointResponse;
+	} catch (error) {
+		if (getHttpStatus(error) === 404) return undefined;
+		throw new NodeOperationError(context.getNode(), error as Error, {
+			description: 'Endpoint lookup failed, not confirmed missing. No replacement was created and local data was retained. Check connectivity and credentials before retrying.',
+		});
+	}
+}
+
 export class PageOpsTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'PageOps Trigger',
@@ -34,7 +54,7 @@ export class PageOpsTrigger implements INodeType {
 		version: 1,
 		subtitle: '={{$parameter["events"].join(", ")}}',
 		description:
-			'Starts the workflow when a PageOps screenshot event is delivered to a webhook endpoint.',
+			'Capture website screenshots, manage screenshot jobs, and trigger workflows on PageOps screenshot events.',
 		defaults: { name: 'PageOps Trigger' },
 		inputs: [],
 		outputs: [NodeConnectionTypes.Main],
@@ -83,22 +103,27 @@ export class PageOpsTrigger implements INodeType {
 				if (!webhookId) {
 					return false;
 				}
-				try {
-					await pageOpsApiRequest.call(
-						this,
-						'GET',
-						`/api/v1/webhook-endpoints/${webhookId}`,
-						undefined,
-						0,
-					);
-					return true;
-				} catch (error) {
-					this.logger.error('PageOps webhook endpoint check failed', { error });
+				const endpoint = await getEndpoint(this, webhookId);
+				if (!endpoint) {
+					clearEndpoint(staticData);
 					return false;
 				}
+				const events = this.getNodeParameter('events') as string[];
+				if (endpoint.id !== webhookId || endpoint.url !== this.getNodeWebhookUrl('default') || !sameEvents(endpoint.events, events)
+					|| !endpoint.enabled || !staticData.webhookSecret) {
+					throw new NodeOperationError(this.getNode(),
+						'PageOps endpoint configuration changed, is disabled, or the local signing secret is missing.', {
+							description: 'Deactivate this Trigger to remove its recorded endpoint, then reactivate. If ownership cannot be verified, an administrator must inspect and remove only this Trigger\'s endpoint in PageOps before reactivation. Keep signature verification enabled.',
+						});
+				}
+				return true;
 			},
 
 			async create(this: IHookFunctions): Promise<boolean> {
+				const staticData = this.getWorkflowStaticData('node');
+				if (staticData.webhookId) {
+					throw new NodeOperationError(this.getNode(), 'A PageOps endpoint is already recorded. Deactivate and resolve its cleanup before creating another endpoint.');
+				}
 				const webhookUrl = this.getNodeWebhookUrl('default');
 				const events = this.getNodeParameter('events') as string[];
 
@@ -107,16 +132,21 @@ export class PageOpsTrigger implements INodeType {
 					events,
 				})) as unknown as IWebhookEndpointResponse;
 
+				if (response?.id) {
+					staticData.webhookId = response.id;
+					staticData.webhookUrl = webhookUrl;
+					staticData.webhookEvents = events;
+				}
 				if (!response?.id || !response.secret) {
-					throw new NodeOperationError(
-					this.getNode(),
-					'PageOps did not return a webhook endpoint ID and secret.',
-				);
+					throw new NodeOperationError(this.getNode(), 'PageOps did not return a webhook endpoint ID and secret. The request may already have been processed by the server.', {
+						description: 'Inspect PageOps endpoints before retrying. If an ID was returned it remains recorded for controlled cleanup. Keep signature verification enabled.',
+					});
 				}
 
-				const staticData = this.getWorkflowStaticData('node');
 				staticData.webhookId = response.id;
 				staticData.webhookSecret = response.secret;
+				staticData.webhookUrl = webhookUrl;
+				staticData.webhookEvents = events;
 				return true;
 			},
 
@@ -125,22 +155,26 @@ export class PageOpsTrigger implements INodeType {
 				const webhookId = staticData.webhookId as string | undefined;
 
 				if (webhookId) {
-					try {
-						await pageOpsApiRequest.call(
-							this,
-							'DELETE',
-							`/api/v1/webhook-endpoints/${webhookId}`,
-							undefined,
-							0,
-						);
-					} catch (error) {
-						this.logger.error('PageOps webhook endpoint delete failed', { error });
-						return false;
+					const endpoint = await getEndpoint(this, webhookId);
+					if (endpoint) {
+						const ownedUrl = staticData.webhookUrl ?? this.getNodeWebhookUrl('default');
+						if (endpoint.id !== webhookId || endpoint.url !== ownedUrl
+							|| (!staticData.webhookUrl && !staticData.webhookSecret)) {
+							throw new NodeOperationError(this.getNode(), 'Endpoint ownership could not be verified. No endpoint was deleted. Have an administrator inspect the recorded endpoint in PageOps; do not delete endpoints belonging to other Triggers.');
+						}
+						try {
+							await pageOpsApiRequest.call(this, 'DELETE', `/api/v1/webhook-endpoints/${webhookId}`, undefined, 0);
+						} catch (error) {
+							if (getHttpStatus(error) !== 404) {
+								throw new NodeOperationError(this.getNode(), 'PageOps endpoint deletion failed. Local endpoint data was retained.', {
+									description: 'Check connectivity and credentials, then retry deactivation. If deletion may have succeeded, the next lookup will confirm it before cleanup.',
+								});
+							}
+						}
 					}
 				}
 
-				delete staticData.webhookId;
-				delete staticData.webhookSecret;
+				clearEndpoint(staticData);
 				return true;
 			},
 		},

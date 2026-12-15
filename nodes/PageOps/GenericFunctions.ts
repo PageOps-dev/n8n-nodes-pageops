@@ -47,12 +47,17 @@ export async function pageOpsApiRequest(
 			return response as IDataObject;
 		} catch (error) {
 			lastError = error;
-			const statusCode = (error as { statusCode?: number; httpCode?: string }).statusCode
-				?? Number((error as { httpCode?: string }).httpCode);
-			const retryable = RETRYABLE_STATUS_CODES.has(statusCode)
-				|| (error as { code?: string }).code === 'ECONNRESET'
-				|| (error as { code?: string }).code === 'ETIMEDOUT';
+			const statusCode = getHttpStatus(error);
+			const transient = RETRYABLE_STATUS_CODES.has(statusCode)
+				|| ['ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN'].includes((error as { code?: string }).code ?? '');
+			const retryable = method === 'GET' && transient;
 			if (!retryable || attempt === retries) {
+				if (method === 'POST' && (!statusCode || statusCode === 408 || statusCode >= 500)) {
+					throw new NodeOperationError(this.getNode(),
+						'The request may already have been processed by the server. It was not automatically retried.', {
+							description: `HTTP status: ${statusCode || 'unavailable'}. Check PageOps jobs or webhook endpoints before submitting again. Do not blindly retry this node; creation requests are not idempotent.`,
+						});
+				}
 				throw toFriendlyError(this, error);
 			}
 			const retryAfter = getRetryAfterMs(error);
@@ -60,6 +65,11 @@ export async function pageOpsApiRequest(
 		}
 	}
 	throw toFriendlyError(this, lastError);
+}
+
+export function getHttpStatus(error: unknown): number {
+	const err = error as { statusCode?: number; httpCode?: string; response?: { status?: number; statusCode?: number } };
+	return Number(err.statusCode ?? err.httpCode ?? err.response?.statusCode ?? err.response?.status) || 0;
 }
 
 function getRetryAfterMs(error: unknown): number | undefined {
@@ -82,7 +92,7 @@ function toFriendlyError(
 		description?: string;
 	};
 
-	const statusCode = err.statusCode;
+	const statusCode = getHttpStatus(error);
 	const body = (err.response?.body ?? err.cause?.body) as
 		| { error?: string; message?: string }
 		| undefined;
@@ -105,7 +115,7 @@ function toFriendlyError(
 				'PageOps quota exceeded. Your workspace has used up its screenshot allowance for the current billing period.';
 			break;
 		case 404:
-			message = 'Not found. The screenshot job does not exist or belongs to a different workspace.';
+			message = 'Not found. The requested PageOps resource does not exist or belongs to a different workspace.';
 			break;
 		case 429:
 			message =
@@ -122,9 +132,9 @@ function toFriendlyError(
 
 	// Never leak the API key into error output.
 	const safe = message.replace(/Bearer\s+\S+/gi, 'Bearer [redacted]');
-	return new NodeOperationError(context.getNode(), safe, {
+	return Object.assign(new NodeOperationError(context.getNode(), safe, {
 		description: apiError ? `API error code: ${apiError}` : undefined,
-	});
+	}), { statusCode });
 }
 
 export interface ScreenshotJobStatusResponse {
@@ -203,12 +213,6 @@ export function buildScreenshotBody(
 		'locale',
 		'timezoneId',
 		'deviceScaleFactor',
-		'proxy',
-		'trace',
-		'har',
-		'returnDom',
-		'returnNetwork',
-		'priority',
 	] as const;
 
 	for (const key of passthroughKeys) {
@@ -233,7 +237,16 @@ export function buildScreenshotBody(
 		| Array<IDataObject>
 		| undefined;
 	if (cookieEntries?.length) {
-		body.cookies = cookieEntries.filter((c) => c.name);
+		body.cookies = cookieEntries.filter((c) => c.name).map((cookie) => {
+			const mapped: IDataObject = {};
+			for (const key of ['name', 'value', 'domain', 'path', 'secure', 'httpOnly', 'sameSite', 'expires']) {
+				if (cookie[key] !== undefined && cookie[key] !== null && (cookie[key] !== '' || key === 'value')) mapped[key] = cookie[key];
+			}
+			if (String(mapped.sameSite).toLowerCase() === 'none' && mapped.secure !== true) {
+				throw new Error('Cookies with SameSite=None require Secure=true.');
+			}
+			return mapped;
+		});
 	}
 
 	return body;

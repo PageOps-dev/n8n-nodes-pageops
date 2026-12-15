@@ -67,31 +67,40 @@ const screenshotOptions: INodeTypeDescription['properties'] = [
 						displayName: 'Cookie',
 						values: [
 							{
-								displayName: 'Name',
-								name: 'name',
-								type: 'string',
-								default: '',
-								required: true,
-							},
-							{
-								displayName: 'Value',
-								name: 'value',
-								type: 'string',
-								default: '',
-								required: true,
-							},
-							{
-								displayName: 'Domain',
-								name: 'domain',
-								type: 'string',
-								default: '',
+								displayName: 'Domain', name: 'domain', type: 'string', default: '',
 								description: 'Cookie domain, e.g. .example.com',
 							},
 							{
-								displayName: 'Path',
-								name: 'path',
-								type: 'string',
-								default: '',
+								displayName: 'Expires', name: 'expires', type: 'number', default: 0,
+								typeOptions: { minValue: 0, numberPrecision: 0 },
+								description: 'Expiry as Unix seconds (not milliseconds). 0 means a session cookie.',
+							},
+							{
+								displayName: 'HTTP Only', name: 'httpOnly', type: 'boolean', default: false,
+								description: 'Whether to prevent page JavaScript from reading this cookie',
+							},
+							{
+								displayName: 'Name', name: 'name', type: 'string', default: '', required: true,
+							},
+							{
+								displayName: 'Path', name: 'path', type: 'string', default: '',
+							},
+							{
+								displayName: 'Same Site', name: 'sameSite', type: 'options', default: '',
+								options: [
+									{ name: 'Default', value: '' },
+									{ name: 'Lax', value: 'lax' },
+									{ name: 'None', value: 'none' },
+									{ name: 'Strict', value: 'strict' },
+								],
+								description: 'Cross-site cookie policy. None requires Secure to be enabled.',
+							},
+							{
+								displayName: 'Secure', name: 'secure', type: 'boolean', default: false,
+								description: 'Whether to send this cookie only over HTTPS. Required for SameSite=None.',
+							},
+							{
+								displayName: 'Value', name: 'value', type: 'string', default: '', required: true,
 							},
 						],
 					},
@@ -185,55 +194,12 @@ const screenshotOptions: INodeTypeDescription['properties'] = [
 				description: 'Image format. Currently only PNG is supported by the API.',
 			},
 			{
-				displayName: 'Include DOM',
-				name: 'returnDom',
-				type: 'boolean',
-				default: false,
-				description: 'Whether the job should also capture the page DOM',
-			},
-			{
-				displayName: 'Include HAR',
-				name: 'har',
-				type: 'boolean',
-				default: false,
-				description: 'Whether the job should record a HAR file of the page load',
-			},
-			{
-				displayName: 'Include Network Info',
-				name: 'returnNetwork',
-				type: 'boolean',
-				default: false,
-				description: 'Whether the job should capture network request information',
-			},
-			{
-				displayName: 'Include Trace',
-				name: 'trace',
-				type: 'boolean',
-				default: false,
-				description: 'Whether the job should record a Playwright trace for debugging',
-			},
-			{
 				displayName: 'Locale',
 				name: 'locale',
 				type: 'string',
 				default: '',
 				placeholder: 'en-US',
 				description: 'Browser locale, e.g. en-US or de-DE',
-			},
-			{
-				displayName: 'Priority',
-				name: 'priority',
-				type: 'number',
-				default: 0,
-				description: 'Job priority in the processing queue',
-			},
-			{
-				displayName: 'Proxy',
-				name: 'proxy',
-				type: 'string',
-				default: '',
-				placeholder: 'http://user:pass@host:port',
-				description: 'Proxy server used to load the page',
 			},
 			{
 				displayName: 'Timezone',
@@ -310,7 +276,7 @@ export class PageOps implements INodeType {
 		version: 1,
 		subtitle: '={{$parameter["operation"]}}',
 		description:
-			'Capture website screenshots with the PageOps Screenshot API (https://app.page-ops.com)',
+			'Capture website screenshots, manage screenshot jobs, and trigger workflows on PageOps screenshot events.',
 		usableAsTool: true,
 		defaults: { name: 'PageOps' },
 		inputs: [NodeConnectionTypes.Main],
@@ -373,7 +339,7 @@ export class PageOps implements INodeType {
 						name: 'Create Screenshot Job',
 						value: 'createJob',
 						description:
-							'Create an asynchronous screenshot job and return immediately with the job ID',
+							'Create a screenshot job using API Async or Sync mode and return the API response without client polling',
 						action: 'Create a screenshot job',
 					},
 					{

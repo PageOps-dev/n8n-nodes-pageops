@@ -2,7 +2,9 @@
 
 n8n community node for the **[PageOps Screenshot API](https://app.page-ops.com/)**.
 
-Capture the visible viewport, the full page, or a specific CSS element of any website directly inside your n8n workflows — no HTTP requests, no custom code, and no browser infrastructure to deploy or maintain.
+Capture website screenshots, manage screenshot jobs, and trigger workflows on PageOps screenshot events.
+
+Capture the visible viewport, the full page, or a specific CSS element directly inside your n8n workflows — no custom HTTP requests or browser infrastructure to maintain.
 
 Supports automatic polling, asynchronous jobs, and webhook triggers. Typical uses: website archiving, report generation, screenshot notifications, and feeding page images to vision-capable AI models.
 
@@ -133,14 +135,31 @@ Keep the key secret — do not paste it into workflows or screenshots you share.
 
 ## Operations
 
-| Operation | What it does |
-|---|---|
-| **Capture Website** | Creates a screenshot job and polls until done. Returns the visible-viewport result. |
-| **Capture Full Page** | Captures the entire scrollable page (`fullPage=true`) and waits for the result. |
-| **Capture CSS Element** | Captures only the element matching the given CSS selector and waits for the result. |
-| **Create Screenshot Job** | Creates an async job and returns immediately with `jobId` + `status`. Supports optional server-side *sync* mode. |
-| **Get Job** | Returns the current status of a job, including `result.url` once completed. |
-| **Wait for Job** | Polls an existing `jobId` until it reaches a terminal state or your timeout. |
+### Screenshot Actions
+
+Resource: **Screenshot**.
+
+| Operation | Creates a job? | Waits? | Returns |
+|---|---|---|---|
+| **Capture Website** | Yes | Client polls until finished | Completed viewport job with `jobId`, `status`, `result.url`; throws on failure/expiry/timeout. |
+| **Capture Full Page** | Yes | Client polls until finished | Completed full-page job, including truncation metadata when applicable; throws on failure/expiry/timeout. |
+| **Capture CSS Element** | Yes | Client polls until finished | Completed CSS-selector job; throws on failure/expiry/timeout. |
+
+### Job Actions
+
+Resource: **Job**.
+
+| Operation | Creates a job? | Waits? | Returns |
+|---|---|---|---|
+| **Create Screenshot Job** | Yes | Async: no. Sync: bounded server-side wait only | API response with `jobId` and `status`; `result.url` when completed. No client polling. |
+| **Get Job** | No | One status query | Current job status; `result.url` when completed. |
+| **Wait for Job** | No | Client polls existing job | Completed job; throws on failure/expiry/timeout. |
+
+### Triggers
+
+| Operation | Creates a job? | Waits? | Returns |
+|---|---|---|---|
+| **PageOps Trigger** | No (registers a webhook endpoint) | Listens for signed events | Event envelope and delivery headers; job ID is in `data.jobId`. |
 
 ### Which operation should I use?
 
@@ -156,7 +175,10 @@ These create an async job internally and poll automatically.
 
 **Separate job submission from result handling:**
 
-Use **Create Screenshot Job**, then **Get Job** or **Wait for Job** later.
+1. Select **Job → Create Screenshot Job → Mode: Async (Recommended)** and enter the URL.
+2. Store the returned `jobId` with your business record.
+3. Connect **Get Job** for a single query or **Wait for Job** to wait for completion. Set Job ID to `={{$json.jobId}}`.
+4. Alternatively, activate a separate **PageOps Trigger** workflow before submission and correlate its `data.jobId` with the stored ID. Triggers receive subscribed workspace events, not only jobs created by this workflow.
 
 **Trigger a workflow when a screenshot finishes:**
 
@@ -171,7 +193,7 @@ Applies to the Capture operations and **Wait for Job**.
 | **Poll Interval (Ms)** | `2000` | Delay between status checks. |
 | **Max Wait Time (Ms)** | `60000` | Maximum time the node waits for the result. |
 
-After the wait expires the job may still be running server-side. Use **Get Job** later instead of immediately creating a new job.
+Capture and Wait for Job timeouts **do not cancel the background job**. The timeout error includes the job ID. Use **Get Job** or **Wait for Job** with that ID later instead of creating a duplicate job.
 
 ### Sync mode
 
@@ -182,7 +204,9 @@ The API honors `mode: "sync"` only when **both** conditions hold:
 - `timeoutMs` is between `1` and `9999` ms.
 - `fullPage` is `false`.
 
-Otherwise the API falls back to async. The node validates the timeout range for you.
+Tutorial: select **Job → Create Screenshot Job → Mode: Sync**, turn **Full Page** off, and set **Sync Timeout (Ms)** to `8000`. The UI allows `1–9999` ms; expressions must also respect that range.
+
+Otherwise the API falls back to async. Even with valid sync settings, the server may return `status: "processing"` when its wait expires. This is not cancellation or completion: connect **Get Job** or **Wait for Job** using the returned `jobId`. Create Screenshot Job does not poll after the API response.
 
 Full-page captures are always processed asynchronously.
 
@@ -209,7 +233,16 @@ Useful for splitting "submit the job" and "handle the result" into two workflows
    - HMAC-SHA256 signature verification.
    - 5-minute timestamp tolerance.
    - Unsigned or tampered requests are rejected with `401`.
-5. When the workflow is **deactivated**, the node deletes the webhook endpoint — no orphaned endpoints.
+5. When the workflow is **deactivated**, the node verifies the recorded endpoint's ownership and deletes it. Local ID/secret are cleared only after confirmed deletion or HTTP 404.
+
+### Lifecycle recovery
+
+- Activation checks callback URL, events, enabled state, and the locally stored signing secret. An unchanged endpoint is reused; a confirmed HTTP 404 clears stale local data and allows recreation.
+- Network/authentication/query failures stop activation; they are **not** treated as a missing endpoint and never trigger replacement creation.
+- Before changing events or the public callback URL, deactivate, change configuration, then reactivate. If activation detects drift, deactivate to clean up the recorded endpoint, then reactivate.
+- If the local secret is missing, it cannot be recovered from GET. Deactivate and reactivate to obtain a fresh endpoint/secret. For older workflows without saved ownership metadata, cleanup may require an administrator to inspect and remove **only this Trigger's endpoint** in PageOps, then retry deactivation (404 confirms removal). Never copy another Trigger's endpoint ID.
+- A failed DELETE retains local ownership data and stops cleanup. Correct connectivity/credentials and retry deactivation; a subsequent GET confirms whether an ambiguous deletion succeeded. Foreign callback URLs are never deleted automatically.
+- An ambiguous creation failure may have created an endpoint even though n8n did not receive its ID/secret. Inspect PageOps endpoints before retrying; remove only the confirmed orphan belonging to this Trigger. Keep signature verification enabled throughout.
 
 ### Network requirements
 
@@ -287,16 +320,42 @@ Only parameters actually implemented by `POST /api/v1/screenshots` are exposed.
 | Parameter | Type | Notes |
 |---|---|---|
 | `headers` | list | Extra HTTP headers sent when loading the page. |
-| `cookies` | list | Cookies (`name`, `value`, `domain`, `path`) injected before capture. |
+| `cookies` | list | Cookies injected before capture; fields below. |
 | `javascript` / `css` | string | Script / stylesheet injected before capture. |
-| `proxy` | string | Proxy used to load the page. |
 
-### Advanced options
+### Cookie fields
 
-| Parameter | Type | Notes |
+Available in **Options → Cookies** (Capture) and **Job Options → Cookies** (Create Screenshot Job).
+
+| Field | Type | Values / meaning |
 |---|---|---|
-| `trace` / `har` / `returnDom` / `returnNetwork` | boolean | Extra capture artifacts, where supported by the worker. |
-| `priority` | number | Queue priority hint. |
+| `name` / `value` | string | Cookie name and value (an empty value is allowed). |
+| `domain` / `path` | string | Cookie domain (for example `.example.com`) and path (usually `/`). |
+| `secure` | boolean | Default `false`; restricts the cookie to HTTPS. |
+| `httpOnly` | boolean | Default `false`; prevents page JavaScript from reading the cookie. |
+| `sameSite` | option | Default: omit; `strict`, `lax`, or `none` (case-insensitive in the API). **None requires Secure=true** and HTTPS. |
+| `expires` | number | Expiry as integer Unix **seconds**, not milliseconds; positive values specify an absolute timestamp. `0` (default) or omission creates a session cookie. |
+
+For example, add a cookie with Domain `.example.com`, Path `/`, Secure on, HTTP Only on, Same Site `None`, and Expires `1893456000` (2030-01-01 UTC). The API body contains:
+
+```json
+{
+  "cookies": [{
+    "name": "session",
+    "value": "your-test-session-value",
+    "domain": ".example.com",
+    "path": "/",
+    "secure": true,
+    "httpOnly": true,
+    "sameSite": "none",
+    "expires": 1893456000
+  }]
+}
+```
+
+Keep real cookie values private, just like API keys.
+
+The node does not expose unsupported screenshot browser-routing or capture-artifact settings, and ignores stale unsupported fields in imported workflows. This does not change n8n's network proxy configuration for connecting to the PageOps API.
 
 > `quality` is intentionally not exposed: the API accepts it but it has no effect while only PNG output is implemented.
 
@@ -450,12 +509,15 @@ The `examples/` directory contains:
 
 ## Troubleshooting
 
+GET queries retry transient HTTP 408/429/500/502/503/504 and selected connection failures up to three times with bounded exponential backoff. POST creation and DELETE cleanup are never automatically retried. No server-side idempotency is promised. n8n workflow-level retries or manual re-execution can still create duplicates; reconcile uncertain creation results first.
+
 | Symptom | Likely cause and fix |
 |---|---|
 | **Authentication failed** | Wrong or revoked API key. Recreate the key in the PageOps console and update the credential. |
 | **quota exceeded** | Workspace screenshot quota used up for the current billing period. Check usage or upgrade at [app.page-ops.com](https://app.page-ops.com/). |
-| **rate limited** | Too many requests. Reduce parallel items or add a Wait node. The node already retries HTTP 429 with backoff. |
-| **queue is full** | The service is busy (HTTP 503 `queue_full`). Retried automatically; if it persists, add a wait-and-retry step. |
+| **rate limited** | Reduce parallel items or add a Wait node. GET queries retry HTTP 429 with bounded backoff; creation requests are not automatically repeated. |
+| **queue is full / service unavailable** | GET queries retry transient failures. Creation requests are not retried; inspect PageOps before deciding whether to submit again. |
+| **request may already have been processed** | The POST result is uncertain (timeout, lost connection, or server error). Check jobs/endpoints in PageOps first. Do not blindly re-execute or enable n8n Retry On Fail for creation nodes. |
 | **did not finish within … ms** | The screenshot took longer than **Max Wait Time**. Increase it, or query the existing job with **Get Job**. |
 | **expired** | Jobs older than 7 days are deleted. Create a new screenshot job. |
 | Empty/blank screenshot | Try `waitUntil: networkidle`, or add `delayMs`. |

@@ -112,11 +112,11 @@ describe('PageOpsTrigger webhookMethods', () => {
 	});
 
 	it('checkExists returns true when the endpoint exists, false otherwise', async () => {
-		const staticData: IDataObject = { webhookId: ENDPOINT_ID };
+		const staticData: IDataObject = { webhookId: ENDPOINT_ID, webhookSecret: SECRET };
 		const ctx = fakeHookContext({
-			parameters: {},
+			parameters: { events: ['screenshot.completed'] },
 			staticData,
-			responses: [{ id: ENDPOINT_ID }],
+			responses: [{ id: ENDPOINT_ID, url: WEBHOOK_URL, events: ['screenshot.completed'], enabled: true }],
 		});
 		expect(await node.webhookMethods.default.checkExists.call(ctx)).toBe(true);
 
@@ -134,17 +134,129 @@ describe('PageOpsTrigger webhookMethods', () => {
 			parameters: {},
 			staticData,
 			calls,
-			responses: [{}],
+			responses: [{ id: ENDPOINT_ID, url: WEBHOOK_URL }, {}],
 		});
 
 		const ok = await node.webhookMethods.default.delete.call(ctx);
 		expect(ok).toBe(true);
-		expect(calls[0].options.method).toBe('DELETE');
-		expect(calls[0].options.url).toBe(
+		expect(calls[1].options.method).toBe('DELETE');
+		expect(calls[1].options.url).toBe(
 			`https://api.page-ops.com/api/v1/webhook-endpoints/${ENDPOINT_ID}`,
 		);
 		expect(staticData.webhookId).toBeUndefined();
 		expect(staticData.webhookSecret).toBeUndefined();
+	});
+});
+
+describe('Trigger lifecycle safety', () => {
+	const node = new PageOpsTrigger();
+	const endpoint = { id: ENDPOINT_ID, url: WEBHOOK_URL, events: ['screenshot.completed'], enabled: true };
+	const failure = (statusCode: number) => () => Promise.reject(Object.assign(new Error(`HTTP ${statusCode}`), { statusCode }));
+
+	it.each([401, 403, 500])('retains local data and rejects lookup failure %s', async (status) => {
+		const staticData = { webhookId: ENDPOINT_ID, webhookSecret: SECRET };
+		const calls: HttpCall[] = [];
+		const ctx = fakeHookContext({ parameters: {}, staticData, calls, responses: [failure(status)] });
+		await expect(node.webhookMethods.default.checkExists.call(ctx)).rejects.toThrow();
+		expect(staticData.webhookId).toBe(ENDPOINT_ID);
+		expect(calls).toHaveLength(1);
+	});
+
+	it.each([
+		{ ...endpoint, url: 'https://other.example.com/webhook' },
+		{ ...endpoint, events: ['screenshot.failed'] },
+		{ ...endpoint, enabled: false },
+	])('blocks activation on changed configuration %j', async (remote) => {
+		const ctx = fakeHookContext({ parameters: { events: ['screenshot.completed'] },
+			staticData: { webhookId: ENDPOINT_ID, webhookSecret: SECRET }, responses: [remote] });
+		await expect(node.webhookMethods.default.checkExists.call(ctx)).rejects.toThrow('configuration changed');
+	});
+
+	it('blocks activation with a missing secret', async () => {
+		const ctx = fakeHookContext({ parameters: { events: endpoint.events }, staticData: { webhookId: ENDPOINT_ID }, responses: [endpoint] });
+		await expect(node.webhookMethods.default.checkExists.call(ctx)).rejects.toThrow('secret is missing');
+	});
+
+	it('clears confirmed missing endpoints and allows recreation', async () => {
+		const staticData: IDataObject = { webhookId: ENDPOINT_ID, webhookSecret: SECRET };
+		const ctx = fakeHookContext({ parameters: { events: endpoint.events }, staticData, responses: [failure(404), { ...endpoint, secret: SECRET }] });
+		expect(await node.webhookMethods.default.checkExists.call(ctx)).toBe(false);
+		expect(await node.webhookMethods.default.create.call(ctx)).toBe(true);
+	});
+
+	it('activates, deactivates and reactivates with a fresh secret', async () => {
+		const staticData: IDataObject = {};
+		const ctx = fakeHookContext({ parameters: { events: endpoint.events }, staticData,
+			responses: [{ ...endpoint, secret: SECRET }, endpoint, endpoint, {}, { ...endpoint, secret: 'whsec_new' }] });
+		await node.webhookMethods.default.create.call(ctx);
+		expect(await node.webhookMethods.default.checkExists.call(ctx)).toBe(true);
+		await node.webhookMethods.default.delete.call(ctx);
+		expect(staticData.webhookId).toBeUndefined();
+		await node.webhookMethods.default.create.call(ctx);
+		expect(staticData.webhookSecret).toBe('whsec_new');
+	});
+
+	it('does not delete a foreign endpoint', async () => {
+		const calls: HttpCall[] = [];
+		const ctx = fakeHookContext({ parameters: {}, staticData: { webhookId: ENDPOINT_ID, webhookSecret: SECRET }, calls,
+			responses: [{ ...endpoint, url: 'https://foreign.example.com/webhook' }] });
+		await expect(node.webhookMethods.default.delete.call(ctx)).rejects.toThrow('ownership');
+		expect(calls).toHaveLength(1);
+	});
+
+	it('retains ownership on failed deletion and confirms a later 404', async () => {
+		const staticData: IDataObject = { webhookId: ENDPOINT_ID, webhookSecret: SECRET, webhookUrl: WEBHOOK_URL };
+		const ctx = fakeHookContext({ parameters: {}, staticData, responses: [endpoint, failure(500), failure(404)] });
+		await expect(node.webhookMethods.default.delete.call(ctx)).rejects.toThrow('deletion failed');
+		expect(staticData.webhookId).toBe(ENDPOINT_ID);
+		expect(await node.webhookMethods.default.delete.call(ctx)).toBe(true);
+		expect(staticData.webhookId).toBeUndefined();
+	});
+
+	it('propagates network lookup failure without replacing or deleting anything', async () => {
+		const staticData: IDataObject = { webhookId: ENDPOINT_ID, webhookSecret: SECRET };
+		const calls: HttpCall[] = [];
+		const ctx = fakeHookContext({ parameters: {}, staticData, calls,
+			responses: [() => Promise.reject(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }))] });
+		await expect(node.webhookMethods.default.delete.call(ctx)).rejects.toThrow('timeout');
+		expect(staticData.webhookId).toBe(ENDPOINT_ID);
+		expect(calls.map((call) => call.options.method)).toEqual(['GET']);
+	});
+
+	it('cleans up the recorded URL after callback change even if the secret is lost', async () => {
+		const calls: HttpCall[] = [];
+		const staticData: IDataObject = { webhookId: ENDPOINT_ID, webhookUrl: 'https://old.example.com/webhook' };
+		const ctx = fakeHookContext({ parameters: {}, staticData, calls,
+			responses: [{ ...endpoint, url: staticData.webhookUrl }, {}] });
+		expect(await node.webhookMethods.default.delete.call(ctx)).toBe(true);
+		expect(calls[1].options.method).toBe('DELETE');
+	});
+
+	it('blocks cleanup of legacy endpoint when both secret and ownership metadata are lost', async () => {
+		const calls: HttpCall[] = [];
+		const ctx = fakeHookContext({ parameters: {}, staticData: { webhookId: ENDPOINT_ID }, calls, responses: [endpoint] });
+		await expect(node.webhookMethods.default.delete.call(ctx)).rejects.toThrow('ownership');
+		expect(calls).toHaveLength(1);
+	});
+
+	it('retains a returned ID when creation omitted its secret', async () => {
+		const staticData: IDataObject = {};
+		const ctx = fakeHookContext({ parameters: { events: endpoint.events }, staticData, responses: [endpoint] });
+		await expect(node.webhookMethods.default.create.call(ctx)).rejects.toThrow('may already have been processed');
+		expect(staticData.webhookId).toBe(ENDPOINT_ID);
+		expect(staticData.webhookUrl).toBe(WEBHOOK_URL);
+	});
+
+	it('refuses creation when cleanup is unresolved', async () => {
+		const ctx = fakeHookContext({ parameters: {}, staticData: { webhookId: ENDPOINT_ID } });
+		await expect(node.webhookMethods.default.create.call(ctx)).rejects.toThrow('already recorded');
+	});
+
+	it('never repeats ambiguous endpoint creation', async () => {
+		const calls: HttpCall[] = [];
+		const ctx = fakeHookContext({ parameters: { events: endpoint.events }, staticData: {}, calls, responses: [failure(504), { ...endpoint, secret: SECRET }] });
+		await expect(node.webhookMethods.default.create.call(ctx)).rejects.toThrow('may already have been processed');
+		expect(calls).toHaveLength(1);
 	});
 });
 
