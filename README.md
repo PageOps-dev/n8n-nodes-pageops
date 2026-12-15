@@ -288,53 +288,55 @@ You can call the same endpoints directly to manage webhooks outside n8n.
 
 Only parameters actually implemented by `POST /api/v1/screenshots` are exposed.
 
+The tables map each UI option to the field sent in the API request body.
+
 ### Capture scope and page loading
 
-| Parameter | Type | Notes |
-|---|---|---|
-| `url` | string | **Required.** Must include `http://` or `https://`. |
-| `fullPage` | boolean | Entire scrollable page. Always processed async. |
-| `selector` | string | CSS selector; capture only that element. |
-| `autoScroll` | boolean | Scroll through the page first to trigger lazy loading (full page only). Default on. |
-| `waitUntil` | option | `domcontentloaded` (default), `load`, `networkidle`, `commit`. |
-| `delayMs` | number | Extra delay after the wait state is reached. |
+| UI option | API field | Type | Notes |
+|---|---|---|---|
+| **URL** | `url` | string | **Required.** Must include `http://` or `https://`. |
+| **Full Page** | `fullPage` | boolean | Entire scrollable page. Always processed async. |
+| **CSS Selector** | `selector` | string | CSS selector; capture only that element. |
+| **Auto Scroll** | `autoScroll` | boolean | Scroll through the page first to trigger lazy loading (full page only). Default on. |
+| **Wait Until** | `waitUntil` | option | `domcontentloaded` (default), `load`, `networkidle`, `commit`. |
+| **Delay (Ms)** | `delayMs` | number | Extra delay after the wait state is reached. |
 
 ### Image and device emulation
 
-| Parameter | Type | Notes |
-|---|---|---|
-| `viewportWidth` | number | Custom viewport width. Defaults to `1280`. |
-| `viewportHeight` | number | Custom viewport height. Defaults to `720`. |
-| `format` | option | `png` only — the API currently always returns PNG. |
-| `device` | option | `desktop`, `iphone`, `ipad`, `pixel`. Sets UA, viewport and mobile/touch emulation together. Unknown values are rejected by the API (HTTP 400). |
-| `colorScheme` | option | `light`, `dark`, `no-preference`. |
-| `locale` | string | Browser locale, e.g. `en-US`. Also affects `Accept-Language`. |
-| `timezoneId` | string | IANA timezone, e.g. `Europe/Berlin`. Invalid values are rejected by the API (HTTP 400). |
-| `deviceScaleFactor` | number | `1–2`. Overrides the device preset. |
+| UI option | API field | Type | Notes |
+|---|---|---|---|
+| **Viewport Width** | `viewport.width` | number | Custom viewport width. Defaults to `1280`. |
+| **Viewport Height** | `viewport.height` | number | Custom viewport height. Defaults to `720`. |
+| **Format** | `format` | option | `png` only — the API currently always returns PNG. |
+| **Device** | `device` | option | `desktop`, `iphone`, `ipad`, `pixel`. Sets UA, viewport and mobile/touch emulation together. Unknown values are rejected by the API (HTTP 400). |
+| **Color Scheme** | `colorScheme` | option | `light`, `dark`, `no-preference`. |
+| **Locale** | `locale` | string | Browser locale, e.g. `en-US`. Also affects `Accept-Language`. |
+| **Timezone** | `timezoneId` | string | IANA timezone, e.g. `Europe/Berlin`. Invalid values are rejected by the API (HTTP 400). |
+| **Device Scale Factor** | `deviceScaleFactor` | number | `1–2`. Overrides the device preset. |
 
 ### Request and page customization
 
-| Parameter | Type | Notes |
-|---|---|---|
-| `headers` | list | Extra HTTP headers sent when loading the page. |
-| `cookies` | list | Cookies injected before capture; fields below. |
-| `javascript` | string | Script injected before capture. |
-| `css` | string | Stylesheet injected before capture. |
+| UI option | API field | Type | Notes |
+|---|---|---|---|
+| **Extra Headers** | `headers` | list → object | Name/value entries in the UI; sent as a flat `{"Name": "value"}` object. |
+| **Cookies** | `cookies` | list | Cookies injected before capture; fields below. |
+| **Custom JavaScript** | `javascript` | string | Script injected before capture. |
+| **Custom CSS** | `css` | string | Stylesheet injected before capture. |
 
 ### Cookie fields
 
 Available in **Options → Cookies** (Capture) and **Job Options → Cookies** (Create Screenshot Job).
 
-| Field | Type | Values / meaning |
-|---|---|---|
-| `name` | string | Cookie name. |
-| `value` | string | Cookie value (an empty value is allowed). |
-| `domain` | string | Cookie domain, for example `.example.com`. |
-| `path` | string | Cookie path, usually `/`. |
-| `secure` | boolean | Default `false`; restricts the cookie to HTTPS. |
-| `httpOnly` | boolean | Default `false`; prevents page JavaScript from reading the cookie. |
-| `sameSite` | option | Default: omit; `strict`, `lax`, or `none` (case-insensitive in the API). **None requires Secure=true** and HTTPS. |
-| `expires` | number | Expiry as integer Unix **seconds**, not milliseconds; positive values specify an absolute timestamp. `0` (default) or omission creates a session cookie. |
+| UI field | API field | Type | Values / meaning |
+|---|---|---|---|
+| **Name** | `name` | string | Cookie name. |
+| **Value** | `value` | string | Cookie value (an empty value is allowed). |
+| **Domain** | `domain` | string | Cookie domain, for example `.example.com`. |
+| **Path** | `path` | string | Cookie path, usually `/`. |
+| **Secure** | `secure` | boolean | Default `false`; restricts the cookie to HTTPS. |
+| **HTTP Only** | `httpOnly` | boolean | Default `false`; prevents page JavaScript from reading the cookie. |
+| **Same Site** | `sameSite` | option | UI choices Default / Lax / None / Strict. **Default** omits the field; the API accepts `strict`, `lax`, or `none` (case-insensitive). **None requires Secure=true** and HTTPS. |
+| **Expires** | `expires` | number | Expiry as integer Unix **seconds**, not milliseconds; positive values specify an absolute timestamp. `0` (default) or omission creates a session cookie. |
 
 For example, add a cookie with Domain `.example.com`, Path `/`, Secure on, HTTP Only on, Same Site `None`, and Expires `1893456000` (2030-01-01 UTC). The API body contains:
 
