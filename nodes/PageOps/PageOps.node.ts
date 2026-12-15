@@ -607,10 +607,16 @@ export class PageOps implements INodeType {
 					});
 					continue;
 				}
-				if (error instanceof NodeOperationError || error instanceof NodeApiError) {
-					throw error;
+				if (error instanceof NodeOperationError) {
+					throw new NodeOperationError(this.getNode(), error, {
+						itemIndex: i,
+						description: error.description ?? undefined,
+					});
 				}
-				throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i });
+				throw new NodeApiError(this.getNode(), error as JsonObject, {
+					itemIndex: i,
+					message: error instanceof NodeApiError ? error.message : undefined,
+				});
 			}
 		}
 
