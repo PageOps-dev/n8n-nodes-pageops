@@ -3,6 +3,7 @@ import {
 	IExecuteFunctions,
 	IHttpRequestOptions,
 	INodeExecutionData,
+	NodeOperationError,
 } from 'n8n-workflow';
 import { PageOps } from '../nodes/PageOps/PageOps.node';
 import {
@@ -258,6 +259,14 @@ describe('PageOps node', () => {
 	});
 
 	describe('error handling', () => {
+		it('preserves structured operation errors instead of wrapping them again', async () => {
+			const ctx = fakeContext({
+				parameters: { operation: 'getJob', jobId: GUID },
+				responses: [() => Promise.reject(makeHttpError(400, { message: 'Invalid request field' }))],
+			});
+			await expect(node.execute.call(ctx)).rejects.toBeInstanceOf(NodeOperationError);
+		});
+
 		it('maps 401 to a friendly error without leaking the key', async () => {
 			const ctx = fakeContext({
 				parameters: { operation: 'getJob', jobId: GUID },
