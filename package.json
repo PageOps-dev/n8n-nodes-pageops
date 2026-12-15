@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-pageops",
-	"version": "0.2.11",
+	"version": "0.2.12",
 	"description": "Capture website screenshots, manage screenshot jobs, and trigger workflows on PageOps screenshot events.",
 	"keywords": [
 		"n8n",

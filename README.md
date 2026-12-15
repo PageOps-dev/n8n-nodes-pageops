@@ -137,8 +137,6 @@ Keep the key secret — do not paste it into workflows or screenshots you share.
 
 ### Screenshot Actions
 
-Resource: **Screenshot**.
-
 | Operation | Creates a job? | Waits? | Returns |
 |---|---|---|---|
 | **Capture Website** | Yes | Client polls until finished | Completed viewport job with `jobId`, `status`, `result.url`; throws on failure/expiry/timeout. |
@@ -146,8 +144,6 @@ Resource: **Screenshot**.
 | **Capture CSS Element** | Yes | Client polls until finished | Completed CSS-selector job; throws on failure/expiry/timeout. |
 
 ### Job Actions
-
-Resource: **Job**.
 
 | Operation | Creates a job? | Waits? | Returns |
 |---|---|---|---|
@@ -307,7 +303,8 @@ Only parameters actually implemented by `POST /api/v1/screenshots` are exposed.
 
 | Parameter | Type | Notes |
 |---|---|---|
-| `viewportWidth` / `viewportHeight` | number | Custom viewport. Defaults to `1280 × 720`. |
+| `viewportWidth` | number | Custom viewport width. Defaults to `1280`. |
+| `viewportHeight` | number | Custom viewport height. Defaults to `720`. |
 | `format` | option | `png` only — the API currently always returns PNG. |
 | `device` | option | `desktop`, `iphone`, `ipad`, `pixel`. Sets UA, viewport and mobile/touch emulation together. Unknown values are rejected by the API (HTTP 400). |
 | `colorScheme` | option | `light`, `dark`, `no-preference`. |
@@ -321,7 +318,8 @@ Only parameters actually implemented by `POST /api/v1/screenshots` are exposed.
 |---|---|---|
 | `headers` | list | Extra HTTP headers sent when loading the page. |
 | `cookies` | list | Cookies injected before capture; fields below. |
-| `javascript` / `css` | string | Script / stylesheet injected before capture. |
+| `javascript` | string | Script injected before capture. |
+| `css` | string | Stylesheet injected before capture. |
 
 ### Cookie fields
 
@@ -329,8 +327,10 @@ Available in **Options → Cookies** (Capture) and **Job Options → Cookies** (
 
 | Field | Type | Values / meaning |
 |---|---|---|
-| `name` / `value` | string | Cookie name and value (an empty value is allowed). |
-| `domain` / `path` | string | Cookie domain (for example `.example.com`) and path (usually `/`). |
+| `name` | string | Cookie name. |
+| `value` | string | Cookie value (an empty value is allowed). |
+| `domain` | string | Cookie domain, for example `.example.com`. |
+| `path` | string | Cookie path, usually `/`. |
 | `secure` | boolean | Default `false`; restricts the cookie to HTTPS. |
 | `httpOnly` | boolean | Default `false`; prevents page JavaScript from reading the cookie. |
 | `sameSite` | option | Default: omit; `strict`, `lax`, or `none` (case-insensitive in the API). **None requires Secure=true** and HTTPS. |
