@@ -271,7 +271,7 @@ export class PageOps implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'PageOps',
 		name: 'pageOps',
-		icon: 'file:pageops.svg',
+		icon: { light: 'file:pageops.png', dark: 'file:pageops.dark.png' },
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"]}}',
@@ -336,21 +336,21 @@ export class PageOps implements INodeType {
 				displayOptions: { show: { resource: ['job'] } },
 				options: [
 					{
-						name: 'Create Screenshot Job',
+						name: 'Create',
 						value: 'createJob',
 						description:
 							'Create a screenshot job using API Async or Sync mode and return the API response without client polling',
 						action: 'Create a screenshot job',
 					},
 					{
-						name: 'Get Job',
+						name: 'Get',
 						value: 'getJob',
 						description:
 							'Get the status of a screenshot job, including the screenshot URL once completed',
 						action: 'Get a screenshot job',
 					},
 					{
-						name: 'Wait for Job',
+						name: 'Wait',
 						value: 'waitForJob',
 						description:
 							'Poll a screenshot job until it completes, fails, expires, or a timeout is reached',
@@ -390,23 +390,6 @@ export class PageOps implements INodeType {
 				description: 'URL of the page to capture. Must include http:// or https://.',
 			},
 			{
-				displayName: 'Full Page',
-				name: 'fullPage',
-				type: 'boolean',
-				default: false,
-				displayOptions: { show: { operation: ['createJob'] } },
-				description: 'Whether to capture the entire scrollable page instead of only the viewport',
-			},
-			{
-				displayName: 'CSS Selector',
-				name: 'selector',
-				type: 'string',
-				default: '',
-				placeholder: '#main-content',
-				displayOptions: { show: { operation: ['createJob'] } },
-				description: 'Optional CSS selector to capture only a specific element',
-			},
-			{
 				displayName: 'Mode',
 				name: 'mode',
 				type: 'options',
@@ -427,16 +410,6 @@ export class PageOps implements INodeType {
 				displayOptions: { show: { operation: ['createJob'] } },
 			},
 			{
-				displayName: 'Sync Timeout (Ms)',
-				name: 'timeoutMs',
-				type: 'number',
-				default: 8000,
-				typeOptions: { minValue: 1, maxValue: 9999 },
-				displayOptions: { show: { operation: ['createJob'], mode: ['sync'] } },
-				description:
-					'Maximum server-side wait in milliseconds. Must be between 1 and 9999 to enable sync mode.',
-			},
-			{
 				displayName: 'Job ID',
 				name: 'jobId',
 				type: 'string',
@@ -454,7 +427,34 @@ export class PageOps implements INodeType {
 				placeholder: 'Add Option',
 				default: {},
 				displayOptions: { show: { operation: ['createJob'] } },
-				options: screenshotOptions[0].options,
+				options: [
+					{
+						displayName: 'Full Page',
+						name: 'fullPage',
+						type: 'boolean',
+						default: false,
+						description:
+							'Whether to capture the entire scrollable page instead of only the viewport',
+					},
+					{
+						displayName: 'CSS Selector',
+						name: 'selector',
+						type: 'string',
+						default: '',
+						placeholder: '#main-content',
+						description: 'Optional CSS selector to capture only a specific element',
+					},
+					{
+						displayName: 'Sync Timeout (Ms)',
+						name: 'timeoutMs',
+						type: 'number',
+						default: 8000,
+						typeOptions: { minValue: 1, maxValue: 9999 },
+						description:
+							'Maximum server-side wait in milliseconds. Only used in Sync mode; must be between 1 and 9999.',
+					},
+					...(screenshotOptions[0].options ?? []),
+				],
 			},
 		],
 	};
@@ -496,13 +496,12 @@ export class PageOps implements INodeType {
 					let options: IDataObject;
 
 					if (operation === 'createJob') {
-						fullPage = this.getNodeParameter('fullPage', i) as boolean;
-						selector = (this.getNodeParameter('selector', i) as string) || undefined;
 						options = { ...(this.getNodeParameter('jobOptions', i, {}) as IDataObject) };
+						fullPage = (options.fullPage as boolean) ?? false;
+						selector = (options.selector as string) || undefined;
+						delete options.fullPage;
+						delete options.selector;
 						options.mode = this.getNodeParameter('mode', i) as string;
-						if (options.mode === 'sync') {
-							options.timeoutMs = this.getNodeParameter('timeoutMs', i) as number;
-						}
 					} else {
 						fullPage = operation === 'captureFullPage';
 						if (operation === 'captureElement') {

@@ -49,7 +49,7 @@ export class PageOpsTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'PageOps Trigger',
 		name: 'pageOpsTrigger',
-		icon: 'file:pageops.svg',
+		icon: { light: 'file:pageops.png', dark: 'file:pageops.dark.png' },
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{$parameter["events"].join(", ")}}',
@@ -88,6 +88,7 @@ export class PageOpsTrigger implements INodeType {
 				displayName: 'Verify Signature',
 				name: 'verifySignature',
 				type: 'boolean',
+				required: true,
 				default: true,
 				description:
 					'Whether to verify the X-PageOps-Signature header of incoming requests. Keep enabled.',

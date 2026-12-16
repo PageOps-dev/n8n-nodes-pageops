@@ -196,8 +196,6 @@ describe('PageOps node', () => {
 				parameters: {
 					operation: 'createJob',
 					url: 'https://example.com',
-					fullPage: false,
-					selector: '',
 					mode: 'async',
 					jobOptions: {},
 				},
@@ -215,11 +213,8 @@ describe('PageOps node', () => {
 				parameters: {
 					operation: 'createJob',
 					url: 'https://example.com',
-					fullPage: false,
-					selector: '',
 					mode: 'sync',
-					timeoutMs: 8000,
-					jobOptions: {},
+					jobOptions: { timeoutMs: 8000 },
 				},
 				calls,
 				responses: [{ jobId: GUID, status: 'completed', result: { url: 'u' } }],
@@ -385,7 +380,7 @@ describe('request safety and supported options', () => {
 
 	it('returns a sync processing response without client polling', async () => {
 		const calls: HttpCall[] = [];
-		const ctx = fakeContext({ parameters: { operation: 'createJob', url: 'https://example.com', mode: 'sync', timeoutMs: 8000 }, calls,
+		const ctx = fakeContext({ parameters: { operation: 'createJob', url: 'https://example.com', mode: 'sync', jobOptions: { timeoutMs: 8000 } }, calls,
 			responses: [{ jobId: GUID, status: 'processing' }] });
 		const [out] = await new PageOps().execute.call(ctx);
 		expect(out[0].json.status).toBe('processing');
