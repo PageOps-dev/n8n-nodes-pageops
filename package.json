@@ -11,11 +11,11 @@
 		"website-screenshot"
 	],
 	"license": "MIT",
-	"homepage": "https://app.page-ops.com/",
+	"homepage": "https://app.page-ops.com/?utm_source=npm&utm_medium=package",
 	"author": {
 		"name": "PageOps",
 		"email": "helpdesk@page-ops.com",
-		"url": "https://app.page-ops.com/"
+		"url": "https://app.page-ops.com/?utm_source=npm&utm_medium=package"
 	},
 	"repository": {
 		"type": "git",

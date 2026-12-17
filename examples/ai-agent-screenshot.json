@@ -77,6 +77,6 @@
 	},
 	"pinData": {},
 	"meta": {
-		"description": "Exposes PageOps as a tool to an AI agent. Requires: (1) PageOps API credential from https://app.page-ops.com, (2) an OpenAI (or other LLM) credential, and (3) n8n AI/LangChain nodes (built into recent n8n versions)."
+		"description": "Exposes PageOps as a tool to an AI agent. Requires: (1) PageOps API credential from https://app.page-ops.com/?utm_source=n8n&utm_medium=workflow-example, (2) an OpenAI (or other LLM) credential, and (3) n8n AI/LangChain nodes (built into recent n8n versions)."
 	}
 }

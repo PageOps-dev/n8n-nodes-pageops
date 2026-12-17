@@ -8,8 +8,8 @@ import {
 export class PageOpsApi implements ICredentialType {
 	name = 'pageOpsApi';
 	displayName = 'PageOps API';
-	documentationUrl = 'https://app.page-ops.com/';
-	icon = 'file:pageops.svg' as const;
+	documentationUrl = 'https://app.page-ops.com/?utm_source=n8n&utm_medium=credentials';
+	icon = { light: 'file:pageops.png', dark: 'file:pageops.dark.png' } as const;
 	properties: INodeProperties[] = [
 		{
 			displayName: 'API Key',
@@ -19,7 +19,7 @@ export class PageOpsApi implements ICredentialType {
 			default: '',
 			required: true,
 			description:
-				'Your PageOps workspace API key. Create one in the PageOps console at https://app.page-ops.com.',
+				'Your PageOps workspace API key. Create one in the PageOps console at https://app.page-ops.com/?utm_source=n8n&utm_medium=credentials.',
 		},
 		{
 			displayName: 'Base URL',

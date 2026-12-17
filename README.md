@@ -1,6 +1,6 @@
 # n8n-nodes-pageops
 
-n8n community node for the **[PageOps Screenshot API](https://app.page-ops.com/)**.
+n8n community node for the **[PageOps Screenshot API](https://app.page-ops.com/?utm_source=n8n&utm_medium=readme)**.
 
 Capture website screenshots, manage screenshot jobs, and trigger workflows on PageOps screenshot events.
 
@@ -14,7 +14,7 @@ Supports automatic polling, asynchronous jobs, and webhook triggers. Typical use
 
 Start building automations on the free plan with **500 screenshot credits per month**.
 
-Suitable for personal projects, proofs of concept, and lightweight automation. See the [PageOps console](https://app.page-ops.com/) for plan details and limits.
+Suitable for personal projects, proofs of concept, and lightweight automation. See the [PageOps console](https://app.page-ops.com/?utm_source=n8n&utm_medium=readme) for plan details and limits.
 
 ### No browser infrastructure to maintain
 
@@ -116,7 +116,7 @@ On Windows the default custom extensions folder is:
 
 The node uses a **workspace-scoped PageOps API key**.
 
-1. Sign in at the [PageOps console](https://app.page-ops.com/).
+1. Sign in at the [PageOps console](https://app.page-ops.com/?utm_source=n8n&utm_medium=readme).
 2. Create an API key in your workspace.
 3. In n8n, create credentials of type **PageOps API**.
 
@@ -516,7 +516,7 @@ GET queries retry transient HTTP 408/429/500/502/503/504 and selected connection
 | Symptom | Likely cause and fix |
 |---|---|
 | **Authentication failed** | Wrong or revoked API key. Recreate the key in the PageOps console and update the credential. |
-| **quota exceeded** | Workspace screenshot quota used up for the current billing period. Check usage or upgrade at [app.page-ops.com](https://app.page-ops.com/). |
+| **quota exceeded** | Workspace screenshot quota used up for the current billing period. Check usage or upgrade at [app.page-ops.com](https://app.page-ops.com/?utm_source=n8n&utm_medium=readme). |
 | **rate limited** | Reduce parallel items or add a Wait node. GET queries retry HTTP 429 with bounded backoff; creation requests are not automatically repeated. |
 | **queue is full / service unavailable** | GET queries retry transient failures. Creation requests are not retried; inspect PageOps before deciding whether to submit again. |
 | **request may already have been processed** | The POST result is uncertain (timeout, lost connection, or server error). Check jobs/endpoints in PageOps first. Do not blindly re-execute or enable n8n Retry On Fail for creation nodes. |

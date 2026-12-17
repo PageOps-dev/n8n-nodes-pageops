@@ -59,6 +59,6 @@
 	},
 	"pinData": {},
 	"meta": {
-		"description": "Captures a full-page screenshot every 6 hours and normalizes the result. Connect the Format Result node to storage, email, or a monitoring channel. Requires a PageOps API credential (https://app.page-ops.com)."
+		"description": "Captures a full-page screenshot every 6 hours and normalizes the result. Connect the Format Result node to storage, email, or a monitoring channel. Requires a PageOps API credential (https://app.page-ops.com/?utm_source=n8n&utm_medium=workflow-example)."
 	}
 }

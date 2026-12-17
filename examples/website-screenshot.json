@@ -43,6 +43,6 @@
 	},
 	"pinData": {},
 	"meta": {
-		"description": "Captures a viewport screenshot of a website. Requires a PageOps API credential (API key from https://app.page-ops.com)."
+		"description": "Captures a viewport screenshot of a website. Requires a PageOps API credential (API key from https://app.page-ops.com/?utm_source=n8n&utm_medium=workflow-example)."
 	}
 }
