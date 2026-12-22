@@ -4,6 +4,8 @@ n8n community node for the **[PageOps Screenshot API](https://app.page-ops.com/?
 
 Capture website screenshots, manage screenshot jobs, and trigger workflows on PageOps screenshot events.
 
+Documentation: <https://app.page-ops.com/en-US/docs/n8n>
+
 Capture the visible viewport, the full page, or a specific CSS element directly inside your n8n workflows — no custom HTTP requests or browser infrastructure to maintain.
 
 Supports automatic polling, asynchronous jobs, and webhook triggers. Typical uses: website archiving, report generation, screenshot notifications, and feeding page images to vision-capable AI models.

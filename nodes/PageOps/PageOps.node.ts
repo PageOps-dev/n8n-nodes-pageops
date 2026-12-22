@@ -277,6 +277,37 @@ export class PageOps implements INodeType {
 		subtitle: '={{$parameter["operation"]}}',
 		description:
 			'Capture website screenshots, manage screenshot jobs, and trigger workflows on PageOps screenshot events.',
+		codex: {
+			categories: ['Development'],
+			subcategories: { Development: ['APIs'] },
+			alias: [
+				'screenshot',
+				'screenshots',
+				'website screenshot',
+				'web screenshot',
+				'webpage',
+				'capture',
+				'page capture',
+				'snapshot',
+				'url to image',
+				'html to image',
+				'puppeteer',
+				'playwright',
+				'headless',
+				'headless browser',
+				'chrome',
+				'full page',
+				'viewport',
+			],
+			resources: {
+				primaryDocumentation: [
+					{ url: 'https://app.page-ops.com/en-US/docs/n8n?utm_source=n8n&utm_medium=node' },
+				],
+				credentialDocumentation: [
+					{ url: 'https://app.page-ops.com/en-US/docs/n8n?utm_source=n8n&utm_medium=credentials' },
+				],
+			},
+		},
 		usableAsTool: true,
 		defaults: { name: 'PageOps' },
 		inputs: [NodeConnectionTypes.Main],

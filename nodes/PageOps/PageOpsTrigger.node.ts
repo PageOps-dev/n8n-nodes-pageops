@@ -55,6 +55,27 @@ export class PageOpsTrigger implements INodeType {
 		subtitle: '={{$parameter["events"].join(", ")}}',
 		description:
 			'Capture website screenshots, manage screenshot jobs, and trigger workflows on PageOps screenshot events.',
+		codex: {
+			categories: ['Development'],
+			subcategories: { Development: ['APIs'] },
+			alias: [
+				'screenshot',
+				'screenshots',
+				'webhook',
+				'event',
+				'notification',
+				'screenshot completed',
+				'screenshot failed',
+			],
+			resources: {
+				primaryDocumentation: [
+					{ url: 'https://app.page-ops.com/en-US/docs/n8n?utm_source=n8n&utm_medium=node' },
+				],
+				credentialDocumentation: [
+					{ url: 'https://app.page-ops.com/en-US/docs/n8n?utm_source=n8n&utm_medium=credentials' },
+				],
+			},
+		},
 		defaults: { name: 'PageOps Trigger' },
 		inputs: [],
 		outputs: [NodeConnectionTypes.Main],

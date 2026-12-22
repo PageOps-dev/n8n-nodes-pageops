@@ -8,7 +8,7 @@ import {
 export class PageOpsApi implements ICredentialType {
 	name = 'pageOpsApi';
 	displayName = 'PageOps API';
-	documentationUrl = 'https://app.page-ops.com/?utm_source=n8n&utm_medium=credentials';
+	documentationUrl = 'https://app.page-ops.com/en-US/docs/n8n?utm_source=n8n&utm_medium=credentials';
 	icon = { light: 'file:pageops.png', dark: 'file:pageops.dark.png' } as const;
 	properties: INodeProperties[] = [
 		{
